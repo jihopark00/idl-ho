@@ -30,13 +30,13 @@ const THEME = {
 };
 const HEX = THEME.colors;
 const TEAM = "Team [TEAM NAME]"; // TODO: fill in the team name
-const MEMBERS = "Taehyeon An  ·  Sangwon Bae  ·  Sanghyun Ahn  ·  Jiho Park";
+const MEMBERS = "Jiho Park  ·  Sangwon Bae  ·  Taehyeon An  ·  Sanghyun Ahn";
 
 const pres = new pptxgen();
 pres.layout = "LAYOUT_WIDE"; // 13.333 x 7.5 in
 pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
 pres.title = "Variational Autoencoder Done Right?";
-pres.author = "Taehyeon An, Sangwon Bae, Sanghyun Ahn, Jiho Park";
+pres.author = "Jiho Park, Sangwon Bae, Taehyeon An, Sanghyun Ahn";
 pres.company = "Carnegie Mellon University";
 const C = pres.SchemeColor;
 const S = pres.shapes;
@@ -144,7 +144,7 @@ pres.addSection({ title: "Opening" });
   text(s, "New images decoded from random N(0, I) codes\n(sketched loss, code size 64)", { x: g.x, y: g.y + g.h + 0.15,
     w: g.w, h: 0.6, fontSize: 12, color: C.accent6, align: "center" });
   s.addNotes(`[0:00-0:08 | 8 s]
-Hi! We are ${TEAM.replace("Team ", "team ")}: Taehyeon, Sangwon, Sanghyun and Jiho. Our project asks whether the variational autoencoder matches its prior the right way, and how to do it better.`);
+Hi! We are ${TEAM.replace("Team ", "team ")}: Jiho, Sangwon, Taehyeon and Sanghyun. Our project asks whether the variational autoencoder matches its prior the right way, and how to do it better.`);
 }
 
 // ================================================================ 2. how a VAE generates
@@ -208,14 +208,16 @@ Here is what happens without that. A plain autoencoder's codes, in gray, are abo
     { text: "the cloud of ALL codes, q(z), should equal N(0, I)", options: {} }],
     { x: L, y: 1.6, w: 5.95, h: 0.62, fontSize: 17, align: "left", margin: 0.15 });
   box(s, [{ text: "Loss  ", options: { bold: true, color: C.accent4 } },
-    { text: "pulls EACH image's code distribution q(z | x) toward N(0, I)", options: {} }],
+    { text: "average over images of KL( q(z | x) ‖ N(0, I) ): pulls EACH image's code toward N(0, I)", options: {} }],
     { x: 6.78, y: 1.6, w: 5.95, h: 0.62, fontSize: 15, align: "left", margin: 0.15 });
   s.addText([
-    { text: "average per-image KL   =   ", options: { color: C.text1 } },
+    { text: "E", options: { color: C.text1 } },
+    { text: "x", options: { color: C.text1, subscript: true } },
+    { text: " [ KL( q(z | x) ‖ N(0, I) ) ]   =   ", options: { color: C.text1 } },
     { text: "I(x ; z)", options: { color: C.accent4, bold: true } },
     { text: "   +   ", options: { color: C.text1 } },
     { text: "KL( q(z) ‖ N(0, I) )", options: { color: C.accent2, bold: true } },
-  ], { x: L, y: 2.45, w: R - L, h: 0.85, fontSize: 28, fontFace: "+mj-lt", align: "center", valign: "middle",
+  ], { x: L, y: 2.45, w: R - L, h: 0.85, fontSize: 26, fontFace: "+mj-lt", align: "center", valign: "middle",
     fill: { color: C.background1 }, line: { color: C.text1, width: 1.5 }, shape: S.ROUNDED_RECTANGLE, rectRadius: 0.08,
     isTextBox: true, margin: 0, objectName: "ELBO surgery identity" });
   s.addText([
@@ -247,16 +249,19 @@ We see this in a trained VAE on CIFAR-10: along some directions its codes are tw
 // ================================================================ 6. related work
 pres.addSection({ title: "Approach" });
 {
-  const s = content("Approach", "Related work", "Fix: match the whole cloud directly, but cheaply");
-  img(s, "mmd_vs_sketch.png", { x: 1.0, y: 1.5, w: 11.3, h: 4.45 }, "MMD compares all pairs; sketching compares 1-D shadows");
+  const s = content("Approach", "Related work", "Can we just minimize KL( q(z) ‖ N(0, I) ) directly?");
+  text(s, [{ text: "Not exactly: ", options: { bold: true } },
+    { text: "q(z) is a mixture over the whole dataset, known only through samples, so its KL has no closed form. Instead, compare samples of q(z) with samples of N(0, I):", options: {} }],
+    { x: L, y: 1.5, w: R - L, h: 0.62, fontSize: 16 });
+  img(s, "mmd_vs_sketch.png", { x: 1.0, y: 2.15, w: 11.3, h: 3.8 }, "MMD compares all pairs; sketching compares 1-D shadows");
   text(s, "InfoVAE (Zhao et al., 2019) · WAE (Tolstikhin et al., 2018)\nadd MMD(q(z), N(0, I)) to the loss; needs a kernel width",
     { x: 0.9, y: 5.95, w: 5.6, h: 0.6, fontSize: 13, color: C.accent3, align: "center" });
   text(s, "SWAE (Kolouri et al., 2019) · CWAE (Knop et al., 2020)\nSIGReg / LeJEPA (Balestriero & LeCun, 2025) · VISReg (Wu et al., 2026)",
     { x: 6.85, y: 5.95, w: 5.6, h: 0.6, fontSize: 13, color: C.accent2, align: "center" });
   text(s, "Newest sketched tests (SIGReg, VISReg) were built for self-supervised learning. We use them as the VAE's prior loss.",
     { x: L, y: 6.62, w: R - L, h: 0.35, fontSize: 14, bold: true, align: "center" });
-  s.addNotes(`[1:40-2:00 | 20 s]
-InfoVAE pointed out the same problem and added a loss on the whole cloud, using MMD. But MMD compares every pair of codes and Gaussian samples, so its cost grows with the batch size squared. Sketched tests avoid this: they compare one-dimensional shadows of the cloud instead. The newest ones, SIGReg and VISReg, come from self-supervised learning; we use them to train VAEs.`);
+  s.addNotes(`[1:40-2:04 | 24 s]
+So can we just minimize the second term directly? Not exactly: we only see samples of the code cloud, so its KL has no closed form. InfoVAE pointed out the same problem and added a loss on the whole cloud, using MMD. But MMD compares every pair of codes and Gaussian samples, so its cost grows with the batch size squared. Sketched tests avoid this: they compare one-dimensional shadows of the cloud instead. The newest ones, SIGReg and VISReg, come from self-supervised learning; we use them to train VAEs.`);
 }
 
 // ================================================================ 7. our approach (animation)

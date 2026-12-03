@@ -1,6 +1,6 @@
 # Variational Autoencoder Done Right? — 11-785 final project
 
-Taehyeon An · Sangwon Bae · Sanghyun Ahn · Jiho Park (Carnegie Mellon University)
+Jiho Park · Sangwon Bae · Taehyeon An · Sanghyun Ahn (Carnegie Mellon University)
 
 This repo has the **report draft** (`neurips_2019.tex`, NeurIPS template) and the **5-minute video slides**
 (`presentation/vae_done_right_talk.pptx`). They are handed over so another teammate can keep working on them.
@@ -27,7 +27,7 @@ The narration script and timing for each slide are in the **speaker notes** (Eng
 | 3 | Plain AE codes are ~6× wider than N(0,I) → gray blobs (FID 364) vs VAE (85) | 0:30–0:46 |
 | 4 | **Key idea**: the KL is per-image = I(x;z) + KL(q(z)‖p) (no derivation, conclusion only) + toy figure | 0:46–1:28 |
 | 5 | Evidence: VAE codes 2.0× / 0.7× of the prior | 1:28–1:40 |
-| 6 | Related work: MMD (all pairs, batch²) vs sketching (1-D shadows) | 1:40–2:00 |
+| 6 | "Can we just minimize KL(q(z)‖N(0,I))?" → no closed form; MMD (all pairs, batch²) vs sketching (1-D shadows) | 1:40–2:04 |
 | 7 | Our approach: animation (sketch_anim.gif) + 3 steps + loss | 2:00–2:38 |
 | 8 | Setup: CIFAR-10, conv AE, d=64/128, matched-reconstruction protocol | 2:38–2:58 |
 | 9 | Result 1: prior mismatch (Gaussian-fit KL) 10× smaller | 2:58–3:12 |
