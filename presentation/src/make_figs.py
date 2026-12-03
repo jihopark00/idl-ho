@@ -62,13 +62,13 @@ for name, run in grids.items():
     tiles(npz(run)["prior"], 3, 3, scale=4, pad=4).save(FIGS / f"{name}.png")
 
 
-# 2) "codes of a plain autoencoder vs N(0,I)" (real AE codes, two random directions) --------------
+# 2) "latents of a plain autoencoder vs N(0,I)" (real AE latents, two random directions) --------------
 ae = npz("B_conv_d64_ae_e100_s0")
 pr = ae["proj_rand"]
 fig, ax = plt.subplots(figsize=(5.2, 5.0))
 rng = np.random.default_rng(0)
 idx = rng.choice(pr.shape[0], 2500, replace=False)
-ax.scatter(pr[idx, 0], pr[idx, 1], s=6, color=GRAY, alpha=0.45, lw=0, label="codes of real images")
+ax.scatter(pr[idx, 0], pr[idx, 1], s=6, color=GRAY, alpha=0.45, lw=0, label="latents of real images")
 g = rng.standard_normal((2500, 2))
 ax.scatter(g[:, 0], g[:, 1], s=6, color=SIG, alpha=0.8, lw=0, label="samples from N(0, I)")
 lim = np.percentile(np.abs(pr[:, :2]), 99.5) * 1.05
@@ -88,7 +88,7 @@ def toy_panel(ax, collapsed, title, caption):
     ax.add_patch(Circle((0, 0), 2.0, fill=False, ls="--", color=GRAY, lw=1.4))
     ax.text(1.5, -1.62, "N(0, I)", ha="left", va="top", color=GRAY, fontsize=12)
     if collapsed:
-        # every image's code distribution is (almost) the whole prior: the rings sit on top of each other
+        # every image's latent distribution is (almost) the whole prior: the rings sit on top of each other
         cols = plt.cm.tab10(np.arange(6))
         ang = np.arange(6) * 1.05 + 0.3
         for c, a in zip(cols, ang):
@@ -111,7 +111,7 @@ toy_panel(axes[1], True, "What the KL pushes toward", "every image covers the wh
 fig.tight_layout(w_pad=3); fig.savefig(FIGS / "kl_toy.png", dpi=200, transparent=True); plt.close(fig)
 
 
-# 4) evidence: the VAE's codes are too wide along their most-stretched direction (d=64) ----------
+# 4) evidence: the VAE's latents are too wide along their most-stretched direction (d=64) ----------
 xs = np.linspace(-6, 6, 400)
 HIST = (("B_conv_d64_vae_l1_e100_s0", "Standard VAE (KL)", VAE),
         ("B_conv_d64_visreg_l2050_e100_s0", "Sketched loss (VISReg)", VIS))
@@ -126,14 +126,14 @@ def stretch_panel(ax, run, name, col, key="proj_pc_first", label="most-stretched
     ax.text(0.98, 0.95, f"spread = {p.std():.1f}× the prior", transform=ax.transAxes, ha="right", va="top",
             fontsize=13, color=INK)
     ax.set_yticks([]); ax.set_xticks([-4, -2, 0, 2, 4])
-    ax.set_xlabel(f"codes on their {label}")
+    ax.set_xlabel(f"latents on their {label}")
     ax.spines["left"].set_visible(False)
 
 
 # 4a) motivation slide: the VAE alone, most-stretched and most-squashed directions
 fig, axes = plt.subplots(1, 2, figsize=(10.0, 3.9), sharey=True)
-stretch_panel(axes[0], HIST[0][0], "VAE codes: too wide here", VAE)
-stretch_panel(axes[1], HIST[0][0], "VAE codes: too narrow here", VAE, key="proj_pc_last", label="most-squashed direction")
+stretch_panel(axes[0], HIST[0][0], "VAE latents: too wide here", VAE)
+stretch_panel(axes[1], HIST[0][0], "VAE latents: too narrow here", VAE, key="proj_pc_last", label="most-squashed direction")
 axes[0].text(0.02, 0.95, "black curve = N(0, 1)", transform=axes[0].transAxes, ha="left", va="top", fontsize=12,
              color=GRAY)
 fig.tight_layout(w_pad=2.5); fig.savefig(FIGS / "stretch_hist_vae.png", dpi=200, transparent=True); plt.close(fig)
@@ -157,7 +157,7 @@ pts = np.r_[zc, zp]
 for i in range(len(pts)):
     for j in range(i + 1, len(pts)):
         ax.plot(*zip(pts[i], pts[j]), color=GRAY, lw=0.6, alpha=0.45)
-ax.scatter(*zc.T, s=70, color=VAE, zorder=3, label="codes")
+ax.scatter(*zc.T, s=70, color=VAE, zorder=3, label="latents")
 ax.scatter(*zp.T, s=70, color=GRAY, zorder=3, label="prior samples")
 ax.set_title("MMD (InfoVAE): compare every pair", fontsize=15)
 ax.text(0.5, -0.06, "cost grows with batch²", transform=ax.transAxes, ha="center", va="top", fontsize=14,

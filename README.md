@@ -7,14 +7,16 @@ This repo has the **report draft** (`neurips_2019.tex`, NeurIPS template) and th
 
 ## 1. One-line story (framing)
 
-1. The VAE's goal is for the cloud of all codes, q(z), to equal the prior N(0, I).
+1. The VAE's goal is for the cloud of all latents, q(z), to equal the prior N(0, I).
 2. But the KL loss is **per image**. Its average = I(x; z) + KL(q(z) ‖ N(0, I)) (ELBO surgery, Hoffman & Johnson 2016).
-   So it also erases **mutual information**, and the codes don't actually follow N(0, I) (VAE codes: 2.0× too wide / 0.7× too narrow along some directions).
+   So it also erases **mutual information**, and the latents don't actually follow N(0, I) (VAE latents: 2.0× too wide / 0.7× too narrow along some directions).
 3. InfoVAE spotted the same problem and added MMD, but MMD compares every pair, so its cost grows with batch².
 4. Recent **sketched** tests (SIGReg/LeJEPA, VISReg) compare random 1-D shadows to N(0, 1): cost is linear in batch.
    → Train the VAE with reconstruction + λ·sketched mismatch (deterministic encoder, no KL).
 
 Latent flow and GMM samplers are **left out on purpose**. The talk only covers the original VI goal: generating by sampling the prior N(0, I) and decoding.
+
+Wording: the slides say **latent** (not "code") for z.
 
 ## 2. Slides (15 slides, about 4:45, limit 5:00)
 
@@ -23,16 +25,16 @@ The narration script and timing for each slide are in the **speaker notes** (Eng
 | # | slide | time |
 |---|---|---|
 | 1 | Title (team name, members) | 0:00–0:08 |
-| 2 | A VAE = encoder/decoder; generation = decode a random code z~N(0,I) | 0:08–0:30 |
-| 3 | Plain AE codes are ~6× wider than N(0,I) → gray blobs (FID 364) vs VAE (85) | 0:30–0:46 |
+| 2 | A VAE = encoder/decoder; generation = decode a random latent z~N(0,I) | 0:08–0:30 |
+| 3 | Plain AE latents are ~6× wider than N(0,I) → gray blobs (FID 364) vs VAE (85) | 0:30–0:46 |
 | 4 | **Key idea**: the KL is per-image = I(x;z) + KL(q(z)‖p) (no derivation, conclusion only) + toy figure | 0:46–1:28 |
-| 5 | Evidence: VAE codes 2.0× / 0.7× of the prior | 1:28–1:40 |
+| 5 | Evidence: VAE latents 2.0× / 0.7× of the prior | 1:28–1:40 |
 | 6 | "Can we just minimize KL(q(z)‖N(0,I))?" → no closed form; MMD (all pairs, batch²) vs sketching (1-D shadows) | 1:40–2:04 |
 | 7 | Our approach: animation (sketch_anim.gif) + 3 steps + loss | 2:00–2:38 |
 | 8 | Setup: CIFAR-10, conv AE, d=64/128, matched-reconstruction protocol | 2:38–2:58 |
 | 9 | Result 1: prior mismatch (Gaussian-fit KL) 10× smaller | 2:58–3:12 |
 | 10 | Result 2: samples at equal reconstruction, VAE vs sketched only (VAE β=17 blurry, FID 122 vs ~86) | 3:12–3:28 |
-| 11 | Result 3: horizontal FID bars per code size (lower = better), −30% / −8% vs VAE; no AE, no best-weight table | 3:28–3:50 |
+| 11 | Result 3: horizontal FID bars per latent size (lower = better), −30% / −8% vs VAE; no AE, no best-weight table | 3:28–3:50 |
 | 12 | Result 4: cost (at batch 4096, MMD 283 ms vs SIGReg 22 / VISReg 8.6 ms) | 3:54–4:06 |
 | 13 | Limitations: d=256 collapse, tie at d=64, hybrid gave no gain | 4:06–4:26 |
 | 14 | Takeaways | 4:26–4:42 |
@@ -81,7 +83,7 @@ presentation/
   src/make_figs.py            slide figures (reads data/*.npz)
   src/make_anim.py            sketch_anim.gif (projection → match to Gaussian animation)
   src/viz_export.py           exports npz from trained checkpoints on the cluster node
-  data/                       prior samples, reconstructions, code covariance spectra/projections (npz)
+  data/                       prior samples, reconstructions, latent covariance spectra/projections (npz)
   figs/                       generated figures
 ```
 

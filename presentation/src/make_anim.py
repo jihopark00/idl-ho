@@ -1,6 +1,6 @@
 """Animated explainer of a sketched (sliced) prior-matching loss, for the talk.
 
-A 2-D cloud of "codes" (a crescent, clearly not Gaussian) is looked at through 1-D shadows
+A 2-D cloud of "latents" (a crescent, clearly not Gaussian) is looked at through 1-D shadows
 (projections on a direction). Each shadow is compared with N(0, 1). Then the points themselves are
 trained with the sketched loss: every step draws a few random directions, sorts each shadow and
 pulls the k-th smallest value toward the k-th Gaussian quantile. The cloud turns into N(0, I).
@@ -76,7 +76,7 @@ for t in range(22):                       # phase 3: hold the result
     view += np.pi / 72
     frames.append(dict(phase=3, X=X.copy(), view=view, lines=(), hist=list(hist), step=72))
 
-HEAD = {1: "Look at a 1-D shadow of the codes (here: one direction, slowly rotating)",
+HEAD = {1: "Look at a 1-D shadow of the latents (here: one direction, slowly rotating)",
         2: "Training: pull every shadow toward the bell curve (new random directions each step)",
         3: "Every shadow ≈ N(0, 1)  →  the whole cloud ≈ N(0, I)"}
 
@@ -92,7 +92,7 @@ def draw(f):
     fig.texts.clear()
     fig.text(0.5, 0.94, HEAD[f["phase"]], ha="center", va="center", fontsize=17, fontweight="bold", color=INK)
     X, w = f["X"], unit(f["view"])
-    # left: the code cloud, the prior, the viewing direction and a few explicit shadows
+    # left: the latent cloud, the prior, the viewing direction and a few explicit shadows
     axL.set_xlim(-3.5, 3.5); axL.set_ylim(-3.2, 3.2); axL.set_aspect("equal"); axL.axis("off")
     axL.add_patch(Circle((0, 0), 2.45, fill=True, color=LIGHT, alpha=0.55, lw=0))
     axL.add_patch(Circle((0, 0), 2.45, fill=False, ls="--", color=GRAY, lw=1.3))
@@ -114,12 +114,12 @@ def draw(f):
     axR.hist(proj, bins=BINS, density=True, color=SIG, alpha=0.55, lw=0)
     axR.plot(XS, norm.pdf(XS), color=INK, lw=2.4)
     axR.set_xlim(-4.5, 4.5); axR.set_ylim(0, 1.0); axR.set_yticks([]); axR.set_xticks([-4, -2, 0, 2, 4])
-    axR.set_xlabel("shadow = codes projected on the bold teal direction", fontsize=13)
+    axR.set_xlabel("shadow = latents projected on the bold teal direction", fontsize=13)
     axR.text(0.0, 1.0, f"mismatch = {mismatch(X, w):.2f}", transform=axR.transAxes, ha="left", va="top",
              fontsize=17, fontweight="bold", color=INK)
     axR.text(0.0, 0.89, "how far this shadow is from the bell", transform=axR.transAxes, ha="left", va="top",
              fontsize=11.5, color=GRAY)
-    axR.legend(handles=[Patch(color=SIG, alpha=0.55, label="shadow of the codes"),
+    axR.legend(handles=[Patch(color=SIG, alpha=0.55, label="shadow of the latents"),
                         Line2D([], [], color=INK, lw=2.4, label="N(0, 1)")],
                loc="upper left", bbox_to_anchor=(0.0, 0.8), frameon=False, fontsize=12)
     # inset: average mismatch over 36 fixed directions while training

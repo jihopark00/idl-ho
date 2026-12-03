@@ -140,8 +140,8 @@ pres.addSection({ title: "Opening" });
   text(s, TEAM, { x: 0.7, y: 4.35, w: 8, h: 0.45, fontSize: 22, bold: true, color: C.background1 });
   text(s, MEMBERS, { x: 0.7, y: 4.85, w: 8, h: 0.45, fontSize: 20, color: C.background1 });
   text(s, "Carnegie Mellon University", { x: 0.7, y: 5.35, w: 8, h: 0.4, fontSize: 16, color: C.accent6 });
-  const g = img(s, "grid_visreg_d64.png", { x: 9.15, y: 1.45, w: 3.55, h: 3.55 }, "Nine new images decoded from random Gaussian codes");
-  text(s, "New images decoded from random N(0, I) codes\n(sketched loss, code size 64)", { x: g.x, y: g.y + g.h + 0.15,
+  const g = img(s, "grid_visreg_d64.png", { x: 9.15, y: 1.45, w: 3.55, h: 3.55 }, "Nine new images decoded from random Gaussian latents");
+  text(s, "New images decoded from random N(0, I) latents\n(sketched loss, latent size 64)", { x: g.x, y: g.y + g.h + 0.15,
     w: g.w, h: 0.6, fontSize: 12, color: C.accent6, align: "center" });
   s.addNotes(`[0:00-0:08 | 8 s]
 Hi! We are ${TEAM.replace("Team ", "team ")}: Jiho, Sangwon, Taehyeon and Sanghyun. Our project asks whether the variational autoencoder matches its prior the right way, and how to do it better.`);
@@ -150,7 +150,7 @@ Hi! We are ${TEAM.replace("Team ", "team ")}: Jiho, Sangwon, Taehyeon and Sanghy
 // ================================================================ 2. how a VAE generates
 pres.addSection({ title: "Problem" });
 {
-  const s = content("Problem", "Problem", "A VAE makes new images by decoding random codes");
+  const s = content("Problem", "Problem", "A VAE makes new images by decoding random latents");
   const yA = 1.85, yB = 3.85, h = 0.62;
   text(s, "TRAINING", { x: L, y: yA + 0.18, w: 1.3, h: 0.3, fontSize: 13, bold: true, charSpacing: 1, color: C.accent5 });
   text(s, "GENERATION", { x: L, y: yB + 0.18, w: 1.3, h: 0.3, fontSize: 13, bold: true, charSpacing: 1, color: C.accent5 });
@@ -159,7 +159,7 @@ pres.addSection({ title: "Problem" });
   arrow(s, 4.42, yA + h / 2, 0.42);
   box(s, "Encoder", { x: 4.9, y: yA, w: 1.2, h, bold: true });
   arrow(s, 6.17, yA + h / 2, 0.42);
-  box(s, "code z\n(64 numbers)", { x: 6.65, y: yA, w: 1.35, h, fontSize: 13, bold: true, fill: { color: C.accent6 }, line: { color: C.accent6 } });
+  box(s, "latent z\n(64 numbers)", { x: 6.65, y: yA, w: 1.35, h, fontSize: 13, bold: true, fill: { color: C.accent6 }, line: { color: C.accent6 } });
   arrow(s, 8.07, yA + h / 2, 0.42);
   box(s, "Decoder", { x: 8.55, y: yA, w: 1.2, h, bold: true });
   arrow(s, 9.82, yA + h / 2, 0.42);
@@ -168,47 +168,47 @@ pres.addSection({ title: "Problem" });
   text(s, "reconstructions", { x: 10.3, y: yA + h + 0.06, w: 2.4, h: 0.3, fontSize: 13, color: C.accent5, align: "center" });
   // generation row
   text(s, "no encoder needed", { x: 1.95, y: yB + 0.17, w: 2.4, h: 0.3, fontSize: 13, italic: true, color: C.accent5, align: "center" });
-  box(s, "random code  z ~ N(0, I)", { x: 4.9, y: yB, w: 3.1, h, fontSize: 16, bold: true, fill: { color: C.accent6 }, line: { color: C.accent6 } });
+  box(s, "random latent  z ~ N(0, I)", { x: 4.9, y: yB, w: 3.1, h, fontSize: 16, bold: true, fill: { color: C.accent6 }, line: { color: C.accent6 } });
   arrow(s, 8.07, yB + h / 2, 0.42);
   box(s, "Decoder", { x: 8.55, y: yB, w: 1.2, h, bold: true });
   arrow(s, 9.82, yB + h / 2, 0.42);
-  img(s, "strip_prior_vae.png", { x: 10.3, y: yB, w: 2.4, h }, "New images from random codes", "left");
+  img(s, "strip_prior_vae.png", { x: 10.3, y: yB, w: 2.4, h }, "New images from random latents", "left");
   text(s, "new images", { x: 10.3, y: yB + h + 0.06, w: 2.4, h: 0.3, fontSize: 13, color: C.accent5, align: "center" });
   text(s, "the prior N(0, I) + the decoder = the image generator", { x: 4.9, y: yB + h + 0.06, w: 4.85, h: 0.3, fontSize: 13, color: C.accent5, align: "center" });
-  box(s, [{ text: "So generation works only if the codes of real images look like N(0, I)", options: { bold: true } },
+  box(s, [{ text: "So generation works only if the latents of real images look like N(0, I)", options: { bold: true } },
     { text: "  — the prior.", options: {} }], { x: L, y: 5.55, w: R - L, h: 0.8, fontSize: 20, objectName: "Key message" });
   s.addNotes(`[0:08-0:30 | 22 s]
-First, how does a VAE make new images? In training, an encoder compresses each image into a short list of numbers, a code, and a decoder rebuilds the image from it. To make a new image, we skip the encoder: we draw a random code from a standard Gaussian, N(0, I), and decode it. This only works if the codes of real images look like that Gaussian.`);
+First, how does a VAE make new images? In training, an encoder compresses each image into a short list of numbers, a latent, and a decoder rebuilds the image from it. To make a new image, we skip the encoder: we draw a random latent from a standard Gaussian, N(0, I), and decode it. This only works if the latents of real images look like that Gaussian.`);
 }
 
 // ================================================================ 3. no matching -> garbage
 {
-  const s = content("Problem", "Problem", "If the codes don't look like N(0, I), samples fail");
-  img(s, "ae_cloud.png", { x: L, y: 1.55, w: 4.9, h: 4.75 }, "Codes of a plain autoencoder are much wider than N(0, I)");
+  const s = content("Problem", "Problem", "If the latents don't look like N(0, I), samples fail");
+  img(s, "ae_cloud.png", { x: L, y: 1.55, w: 4.9, h: 4.75 }, "Latents of a plain autoencoder are much wider than N(0, I)");
   const gx = 6.0, gw = 3.0;
   text(s, "Plain autoencoder", { x: gx, y: 1.6, w: gw, h: 0.35, fontSize: 18, bold: true, align: "center", color: C.accent5 });
-  img(s, "grid_ae_d64.png", { x: gx, y: 2.05, w: gw, h: gw }, "Plain autoencoder: every random code decodes to a gray blob");
+  img(s, "grid_ae_d64.png", { x: gx, y: 2.05, w: gw, h: gw }, "Plain autoencoder: every random latent decodes to a gray blob");
   text(s, "FID 364", { x: gx, y: 5.15, w: gw, h: 0.4, fontSize: 20, bold: true, align: "center" });
   const vx = 9.55;
   text(s, "VAE (adds a KL term)", { x: vx, y: 1.6, w: gw, h: 0.35, fontSize: 18, bold: true, align: "center", color: C.accent4 });
-  img(s, "grid_vae1_d64.png", { x: vx, y: 2.05, w: gw, h: gw }, "VAE: random codes decode to plausible images");
+  img(s, "grid_vae1_d64.png", { x: vx, y: 2.05, w: gw, h: gw }, "VAE: random latents decode to plausible images");
   text(s, "FID 85", { x: vx, y: 5.15, w: gw, h: 0.4, fontSize: 20, bold: true, align: "center" });
-  text(s, "images decoded from random N(0, I) codes", { x: gx, y: 5.6, w: R - gx, h: 0.3, fontSize: 13, color: C.accent5, align: "center" });
-  text(s, "Plain-autoencoder codes are ~6× wider than N(0, I) and off-center: random codes land where the decoder never learned.",
+  text(s, "images decoded from random N(0, I) latents", { x: gx, y: 5.6, w: R - gx, h: 0.3, fontSize: 13, color: C.accent5, align: "center" });
+  text(s, "Plain-autoencoder latents are ~6× wider than N(0, I) and off-center: random latents land where the decoder never learned.",
     { x: L, y: 6.05, w: R - L, h: 0.5, fontSize: 16 });
-  cite(s, "FID: distance between generated and real image statistics, lower = better (Heusel et al., 2017). CIFAR-10, code size 64.");
+  cite(s, "FID: distance between generated and real image statistics, lower = better (Heusel et al., 2017). CIFAR-10, latent size 64.");
   s.addNotes(`[0:30-0:46 | 16 s]
-Here is what happens without that. A plain autoencoder's codes, in gray, are about six times wider than the Gaussian, in teal. Random Gaussian codes all fall into a tiny region, so every sample decodes to the same gray blob. The VAE adds a KL term to prevent this.`);
+Here is what happens without that. A plain autoencoder's latents, in gray, are about six times wider than the Gaussian, in teal. Random Gaussian latents all fall into a tiny region, so every sample decodes to the same gray blob. The VAE adds a KL term to prevent this.`);
 }
 
 // ================================================================ 4. the catch (key motivation)
 {
   const s = content("Problem", "Problem · key idea", "The catch: the VAE's KL term is a per-image loss");
   box(s, [{ text: "Goal  ", options: { bold: true, color: C.accent2 } },
-    { text: "the cloud of ALL codes, q(z), should equal N(0, I)", options: {} }],
+    { text: "the cloud of ALL latents, q(z), should equal N(0, I)", options: {} }],
     { x: L, y: 1.6, w: 5.95, h: 0.62, fontSize: 17, align: "left", margin: 0.15 });
   box(s, [{ text: "Loss  ", options: { bold: true, color: C.accent4 } },
-    { text: "average over images of KL( q(z | x) ‖ N(0, I) ): pulls EACH image's code toward N(0, I)", options: {} }],
+    { text: "average over images of KL( q(z | x) ‖ N(0, I) ): pulls EACH image's latent toward N(0, I)", options: {} }],
     { x: 6.78, y: 1.6, w: 5.95, h: 0.62, fontSize: 15, align: "left", margin: 0.15 });
   s.addText([
     { text: "E", options: { color: C.text1 } },
@@ -222,7 +222,7 @@ Here is what happens without that. A plain autoencoder's codes, in gray, are abo
     isTextBox: true, margin: 0, objectName: "ELBO surgery identity" });
   s.addText([
     { text: "I(x ; z)", options: { bold: true, color: C.accent4, breakLine: false } },
-    { text: "  information the code keeps about its image → we want it HIGH", options: { breakLine: true } },
+    { text: "  information the latent keeps about its image → we want it HIGH", options: { breakLine: true } },
     { text: "KL( q(z) ‖ N(0, I) )", options: { bold: true, color: C.accent2 } },
     { text: "  how far the whole cloud is from the prior → we want it LOW", options: {} },
   ], { x: L, y: 3.55, w: 6.2, h: 1.2, fontSize: 17, paraSpaceAfter: 8, isTextBox: true, margin: 0, valign: "top",
@@ -230,20 +230,20 @@ Here is what happens without that. A plain autoencoder's codes, in gray, are abo
   text(s, [{ text: "Lowering the KL also erases information.", options: { bold: true, breakLine: true } },
     { text: "Weaken it to keep information, and q(z) no longer matches N(0, I).", options: {} }],
     { x: L, y: 4.95, w: 6.2, h: 1.1, fontSize: 18 });
-  img(s, "kl_toy.png", { x: 7.05, y: 3.45, w: 5.68, h: 3.05 }, "Toy picture: codes that tile the prior vs every code covering the whole prior");
+  img(s, "kl_toy.png", { x: 7.05, y: 3.45, w: 5.68, h: 3.05 }, "Toy picture: latents that tile the prior vs every latent covering the whole prior");
   cite(s, "Identity: Hoffman & Johnson (2016), \"ELBO surgery\". Shown without derivation.");
   s.addNotes(`[0:46-1:28 | 42 s]
-But the KL has a catch. The goal concerns the whole cloud of codes, yet the KL is computed per image: it pulls each image's own code distribution toward the Gaussian. That is convenient, because it has a closed form. A known identity splits its average into two parts. The second part is what we want: the mismatch between the whole cloud and the prior. The first part is the mutual information, how much the code tells about its image, and the KL penalizes it too. Its favorite solution, on the right, gives every image the whole prior: perfectly Gaussian, but useless. So in practice we weaken the KL, and the cloud stops matching the prior.`);
+But the KL has a catch. The goal concerns the whole cloud of latents, yet the KL is computed per image: it pulls each image's own latent distribution toward the Gaussian. That is convenient, because it has a closed form. A known identity splits its average into two parts. The second part is what we want: the mismatch between the whole cloud and the prior. The first part is the mutual information, how much the latent tells about its image, and the KL penalizes it too. Its favorite solution, on the right, gives every image the whole prior: perfectly Gaussian, but useless. So in practice we weaken the KL, and the cloud stops matching the prior.`);
 }
 
 // ================================================================ 5. evidence
 {
-  const s = content("Problem", "Problem · evidence", "In practice, a trained VAE's codes are not N(0, I)");
-  img(s, "stretch_hist_vae.png", { x: 1.2, y: 1.55, w: 10.9, h: 4.25 }, "VAE codes are too wide along one direction and too narrow along another");
-  text(s, "Standard VAE on CIFAR-10 (code size 64): along some directions the codes spread 2× wider than the prior, along others only 0.7×. Random N(0, I) codes then land where few real codes are.",
+  const s = content("Problem", "Problem · evidence", "In practice, a trained VAE's latents are not N(0, I)");
+  img(s, "stretch_hist_vae.png", { x: 1.2, y: 1.55, w: 10.9, h: 4.25 }, "VAE latents are too wide along one direction and too narrow along another");
+  text(s, "Standard VAE on CIFAR-10 (latent size 64): along some directions the latents spread 2× wider than the prior, along others only 0.7×. Random N(0, I) latents then land where few real latents are.",
     { x: 1.2, y: 5.95, w: 10.9, h: 0.75, fontSize: 17, align: "center" });
   s.addNotes(`[1:28-1:40 | 12 s]
-We see this in a trained VAE on CIFAR-10: along some directions its codes are twice as wide as the prior, along others too narrow. So random codes miss the real ones.`);
+We see this in a trained VAE on CIFAR-10: along some directions its latents are twice as wide as the prior, along others too narrow. So random latents miss the real ones.`);
 }
 
 // ================================================================ 6. related work
@@ -261,16 +261,16 @@ pres.addSection({ title: "Approach" });
   text(s, "Newest sketched tests (SIGReg, VISReg) were built for self-supervised learning. We use them as the VAE's prior loss.",
     { x: L, y: 6.62, w: R - L, h: 0.35, fontSize: 14, bold: true, align: "center" });
   s.addNotes(`[1:40-2:04 | 24 s]
-So can we just minimize the second term directly? Not exactly: we only see samples of the code cloud, so its KL has no closed form. InfoVAE pointed out the same problem and added a loss on the whole cloud, using MMD. But MMD compares every pair of codes and Gaussian samples, so its cost grows with the batch size squared. Sketched tests avoid this: they compare one-dimensional shadows of the cloud instead. The newest ones, SIGReg and VISReg, come from self-supervised learning; we use them to train VAEs.`);
+So can we just minimize the second term directly? Not exactly: we only see samples of the latent cloud, so its KL has no closed form. InfoVAE pointed out the same problem and added a loss on the whole cloud, using MMD. But MMD compares every pair of latents and Gaussian samples, so its cost grows with the batch size squared. Sketched tests avoid this: they compare one-dimensional shadows of the cloud instead. The newest ones, SIGReg and VISReg, come from self-supervised learning; we use them to train VAEs.`);
 }
 
 // ================================================================ 7. our approach (animation)
 {
   const s = content("Approach", "Our approach", "Our approach: sketched prior matching");
-  const g = img(s, "sketch_anim.gif", { x: L, y: 1.5, w: 8.6, h: 3.6 }, "Animation: a crescent-shaped code cloud becomes Gaussian by matching its 1-D shadows to N(0, 1)", "left");
+  const g = img(s, "sketch_anim.gif", { x: L, y: 1.5, w: 8.6, h: 3.6 }, "Animation: a crescent-shaped latent cloud becomes Gaussian by matching its 1-D shadows to N(0, 1)", "left");
   const steps = [
     ["Pick random directions", "new ones at every step"],
-    ["Project the batch of codes", "→ 1-D shadows"],
+    ["Project the batch of latents", "→ 1-D shadows"],
     ["Penalize each shadow's gap from N(0, 1)", "a simple 1-D test, no kernel"],
   ];
   steps.forEach(([a, b], i) => {
@@ -287,13 +287,13 @@ So can we just minimize the second term directly? Not exactly: we only see sampl
   ], { x: L, y: g.y + g.h + 0.25, w: 8.6, h: 0.7, fontSize: 24, fontFace: "+mj-lt", align: "center", valign: "middle",
     shape: S.ROUNDED_RECTANGLE, rectRadius: 0.08, fill: { color: C.background2 }, line: { color: C.background2 },
     isTextBox: true, margin: 0, objectName: "Loss" });
-  text(s, "No per-image KL → nothing pushes information out of the code.  Cost grows linearly with the batch.",
+  text(s, "No per-image KL → nothing pushes information out of the latent.  Cost grows linearly with the batch.",
     { x: L, y: g.y + g.h + 1.05, w: 8.6, h: 0.4, fontSize: 15, align: "center" });
   text(s, "Why it works: a cloud is N(0, I) exactly when every 1-D shadow is N(0, 1) (Cramér–Wold theorem).",
     { x: 9.55, y: 5.15, w: 3.2, h: 1.1, fontSize: 14, italic: true, color: C.accent5 });
-  cite(s, "Sketched tests: SIGReg (Balestriero & LeCun, 2025), VISReg (Wu et al., 2026). Encoder is deterministic: code = encoder(image).");
+  cite(s, "Sketched tests: SIGReg (Balestriero & LeCun, 2025), VISReg (Wu et al., 2026). Encoder is deterministic: latent = encoder(image).");
   s.addNotes(`[2:00-2:38 | 38 s]
-Here is our approach. Take a batch of codes, pick a random direction, and look at the codes' shadow on it: a one-dimensional histogram. If the cloud is Gaussian, every shadow is a standard bell curve, and the reverse is also true. So we measure how far each shadow is from the bell and nudge the codes to close the gap, with fresh directions at every step. In the animation, a crescent turns into a Gaussian. Our loss is reconstruction error plus lambda times this sketched mismatch. There is no per-image KL, so nothing pushes information out of the code.`);
+Here is our approach. Take a batch of latents, pick a random direction, and look at the latents' shadow on it: a one-dimensional histogram. If the cloud is Gaussian, every shadow is a standard bell curve, and the reverse is also true. So we measure how far each shadow is from the bell and nudge the latents to close the gap, with fresh directions at every step. In the animation, a crescent turns into a Gaussian. Our loss is reconstruction error plus lambda times this sketched mismatch. There is no per-image KL, so nothing pushes information out of the latent.`);
 }
 
 // ================================================================ 8. setup
@@ -302,13 +302,13 @@ pres.addSection({ title: "Experiments" });
   const s = content("Experiments", "Setup", "Experimental setup");
   s.addText([
     { text: "Data  ", options: { bold: true } }, { text: "CIFAR-10, 32×32 color images (45k train / 5k validation)", options: { breakLine: true } },
-    { text: "Model  ", options: { bold: true } }, { text: "convolutional autoencoder (Ghosh et al., 2020); code size d = 64 and 128; 100 epochs, batch 256", options: { breakLine: true } },
+    { text: "Model  ", options: { bold: true } }, { text: "convolutional autoencoder (Ghosh et al., 2020); latent size d = 64 and 128; 100 epochs, batch 256", options: { breakLine: true } },
     { text: "Prior losses  ", options: { bold: true } },
     { text: "VAE (KL)", options: { bold: true, color: C.accent4 } }, { text: " · ", options: {} },
     { text: "InfoVAE (MMD)", options: { bold: true, color: C.accent3 } }, { text: " · sketched ", options: {} },
     { text: "SIGReg", options: { bold: true, color: C.accent2 } }, { text: ", ", options: {} },
     { text: "VISReg", options: { bold: true, color: C.accent1 } }, { text: " (ours) · plain AE (none)", options: { breakLine: true } },
-    { text: "Metric  ", options: { bold: true } }, { text: "FID of 10k images decoded from random N(0, I) codes (lower = better)", options: { breakLine: true } },
+    { text: "Metric  ", options: { bold: true } }, { text: "FID of 10k images decoded from random N(0, I) latents (lower = better)", options: { breakLine: true } },
     { text: "Seeds  ", options: { bold: true } }, { text: "3 per compared setting (unless marked)", options: {} },
   ], { x: L, y: 1.6, w: 6.3, h: 4.4, fontSize: 17, paraSpaceAfter: 14, isTextBox: true, margin: 0, valign: "top", color: C.text1 });
   const g = img(s, "strip_cifar16.png", { x: 7.3, y: 1.65, w: 5.43, h: 1.4 }, "Sixteen CIFAR-10 validation images");
@@ -317,27 +317,27 @@ pres.addSection({ title: "Experiments" });
     { text: "Every method has a weight λ: stronger prior matching → worse reconstruction. We sweep λ and compare FID at the same reconstruction quality (PSNR ≈ plain AE − 0.5 dB).", options: { fontSize: 15 } }],
   { x: 7.3, y: 3.65, w: 5.43, h: 2.0, fontSize: 17, align: "left", valign: "middle", margin: 0.2 });
   s.addNotes(`[2:38-2:58 | 20 s]
-We train a convolutional autoencoder on CIFAR-10 with 64- or 128-dimensional codes, and compare the VAE's KL, InfoVAE's MMD, and two sketched losses, SIGReg and VISReg. Each method has a weight that trades reconstruction against prior matching, so we sweep it and compare at equal reconstruction quality. Our metric is FID of images decoded from random codes: lower is better.`);
+We train a convolutional autoencoder on CIFAR-10 with 64- or 128-dimensional latents, and compare the VAE's KL, InfoVAE's MMD, and two sketched losses, SIGReg and VISReg. Each method has a weight that trades reconstruction against prior matching, so we sweep it and compare at equal reconstruction quality. Our metric is FID of images decoded from random latents: lower is better.`);
 }
 
 // ================================================================ 9. result 1: prior match
 {
-  const s = content("Experiments", "Result 1", "The codes now actually follow N(0, I)");
-  img(s, "stretch_hist.png", { x: L, y: 1.6, w: 8.9, h: 3.6 }, "VAE codes 2x too wide; VISReg codes match N(0,1)");
+  const s = content("Experiments", "Result 1", "The latents now actually follow N(0, I)");
+  img(s, "stretch_hist.png", { x: L, y: 1.6, w: 8.9, h: 3.6 }, "VAE latents 2x too wide; VISReg latents match N(0,1)");
   text(s, "10×", { x: 9.9, y: 1.7, w: 2.8, h: 1.1, fontSize: 66, bold: true, color: C.accent1, fontFace: "+mj-lt", align: "center" });
-  text(s, "smaller mismatch between the code cloud and N(0, I) than the standard VAE", { x: 9.9, y: 2.85, w: 2.8, h: 1.0, fontSize: 16, align: "center" });
+  text(s, "smaller mismatch between the latent cloud and N(0, I) than the standard VAE", { x: 9.9, y: 2.85, w: 2.8, h: 1.0, fontSize: 16, align: "center" });
   text(s, "Gaussian-fit KL (d = 64):\nVAE 0.063 · VISReg 0.005\nSIGReg 0.006 · MMD 0.008", { x: 9.9, y: 3.95, w: 2.8, h: 0.95, fontSize: 13, color: C.accent5, align: "center" });
   box(s, "The VAE reaches this match only with a 17× stronger KL weight, and that erases information (next slide).",
     { x: L, y: 5.55, w: R - L, h: 0.7, fontSize: 17 });
-  cite(s, "Gaussian-fit KL = KL(N(mean, covariance of codes) ‖ N(0, I)) per dimension, 5k validation codes, mean of 3 seeds.");
+  cite(s, "Gaussian-fit KL = KL(N(mean, covariance of latents) ‖ N(0, I)) per dimension, 5k validation latents, mean of 3 seeds.");
   s.addNotes(`[2:58-3:12 | 14 s]
-Result one: the sketched loss makes the codes really follow the prior. On their most stretched direction, VISReg's codes match the bell curve while the VAE's are twice too wide. Overall, the mismatch is about ten times smaller.`);
+Result one: the sketched loss makes the latents really follow the prior. On their most stretched direction, VISReg's latents match the bell curve while the VAE's are twice too wide. Overall, the mismatch is about ten times smaller.`);
 }
 
 // ================================================================ 10. result 2: qualitative
 {
   const s = content("Experiments", "Result 2", "Same reconstruction quality, sharper samples");
-  text(s, "Random samples, code size 64. All models: reconstruction PSNR ≈ 20.8 dB and the same prior match.",
+  text(s, "Random samples, latent size 64. All models: reconstruction PSNR ≈ 20.8 dB and the same prior match.",
     { x: L, y: 1.5, w: R - L, h: 0.35, fontSize: 16, color: C.accent5 });
   const cols = [
     ["VAE (strong KL, β = 17)", "grid_vae_matched_d64.png", C.accent4, "FID 122"],
@@ -364,8 +364,8 @@ Result two: here the models reconstruct equally well and match the prior equally
   text(s, "Prior-sample FID at matched reconstruction quality", { x: L, y: 1.5, w: R - L, h: 0.35, fontSize: 16, color: C.accent5 });
   const cats = ["VAE (KL)", "InfoVAE (MMD)", "Sketched: SIGReg", "Sketched: VISReg"];
   const panels = [
-    ["Code size 64  (PSNR ≈ 20.8 dB)", [122.0, 86.4, 86.1, 85.7], "−30%", "VISReg 85.7 vs VAE 122.0"],
-    ["Code size 128  (PSNR = 22.9 dB)", [102.3, 99.4, 96.2, 94.1], "−8%", "VISReg 94.1 vs VAE 102.3"],
+    ["Latent size 64  (PSNR ≈ 20.8 dB)", [122.0, 86.4, 86.1, 85.7], "−30%", "VISReg 85.7 vs VAE 122.0"],
+    ["Latent size 128  (PSNR = 22.9 dB)", [102.3, 99.4, 96.2, 94.1], "−8%", "VISReg 94.1 vs VAE 102.3"],
   ];
   const pw = 5.85, pg = R - L - 2 * pw;
   panels.forEach(([title, vals, pct, sub], i) => {
@@ -387,7 +387,7 @@ Result two: here the models reconstruct equally well and match the prior equally
   });
   cite(s, "Mean of 3 seeds except InfoVAE at d = 128 (1 seed). d = 64: runs at PSNR 20.78–20.87 dB; d = 128: interpolated to 22.92 dB between neighboring weights.");
   s.addNotes(`[3:28-3:50 | 22 s]
-In numbers, at matched reconstruction quality: with 64-dimensional codes the sketched losses cut FID from 122 to about 86, thirty percent lower, on par with InfoVAE's MMD. With 128-dimensional codes VISReg is best, 94 versus 102 for the VAE, and also ahead of MMD.`);
+In numbers, at matched reconstruction quality: with 64-dimensional latents the sketched losses cut FID from 122 to about 86, thirty percent lower, on par with InfoVAE's MMD. With 128-dimensional latents VISReg is best, 94 versus 102 for the VAE, and also ahead of MMD.`);
 }
 
 // ================================================================ 12. result 4: cost
@@ -401,7 +401,7 @@ In numbers, at matched reconstruction quality: with 64-dimensional codes the ske
   ], {
     x: L, y: 1.5, w: 7.6, h: 4.85, chartColors: [HEX.accent3, HEX.accent2, HEX.accent1], lineSize: 3,
     lineDataSymbol: "circle", lineDataSymbolSize: 8,
-    showTitle: true, title: "Time per loss evaluation, forward + backward (ms), code size 128", titleFontSize: 14,
+    showTitle: true, title: "Time per loss evaluation, forward + backward (ms), latent size 128", titleFontSize: 14,
     titleColor: HEX.dk1, titleFontFace: "+mn-lt",
     showLegend: true, legendPos: "b", legendFontSize: 13, legendFontFace: "+mn-lt", legendColor: HEX.dk1,
     showCatAxisTitle: true, catAxisTitle: "batch size", catAxisTitleFontSize: 13, catAxisTitleColor: HEX.accent5,
@@ -429,12 +429,12 @@ pres.addSection({ title: "Wrap-up" });
 {
   const s = content("Wrap-up", "Limitations", "What didn't work (yet)");
   img(s, "spectrum_d256.png", { x: L, y: 1.55, w: 6.1, h: 4.0 }, "At d = 256 the sketched loss leaves 42 directions squashed");
-  text(s, "Spread of the codes along every direction, d = 256", { x: L, y: 5.6, w: 6.1, h: 0.3, fontSize: 13, color: C.accent5, align: "center" });
+  text(s, "Spread of the latents along every direction, d = 256", { x: L, y: 5.6, w: 6.1, h: 0.3, fontSize: 13, color: C.accent5, align: "center" });
   s.addText([
-    { text: "Large codes (d = 256): ", options: { bold: true, bullet: true } },
+    { text: "Large latents (d = 256): ", options: { bold: true, bullet: true } },
     { text: "sketched losses leave some directions squashed; random 1-D shadows barely notice a few flat directions. FID: SIGReg 133, CWAE 123 vs VAE 114.", options: { breakLine: true } },
-    { text: "Small codes (d = 64): ", options: { bold: true, bullet: true } },
-    { text: "a default VAE already reaches the same FID (85), even though its codes don't follow N(0, I).", options: { breakLine: true } },
+    { text: "Small latents (d = 64): ", options: { bold: true, bullet: true } },
+    { text: "a default VAE already reaches the same FID (85), even though its latents don't follow N(0, I).", options: { breakLine: true } },
     { text: "KL + sketched together: ", options: { bold: true, bullet: true } },
     { text: "no gain so far.", options: { breakLine: true } },
     { text: "Seeds: ", options: { bold: true, bullet: true } },
@@ -442,7 +442,7 @@ pres.addSection({ title: "Wrap-up" });
   ], { x: 7.1, y: 1.6, w: 5.63, h: 4.6, fontSize: 16, paraSpaceAfter: 12, isTextBox: true, margin: 0, valign: "top",
     color: C.text1 });
   s.addNotes(`[4:06-4:26 | 20 s]
-What didn't work: with 256-dimensional codes, sketched losses leave some directions squashed, because random one-dimensional shadows barely notice a few flat directions, and FID falls behind the VAE. At 64 dimensions a default VAE already reaches the same FID. And combining KL with a sketched loss did not help so far.`);
+What didn't work: with 256-dimensional latents, sketched losses leave some directions squashed, because random one-dimensional shadows barely notice a few flat directions, and FID falls behind the VAE. At 64 dimensions a default VAE already reaches the same FID. And combining KL with a sketched loss did not help so far.`);
 }
 
 // ================================================================ 14. takeaways
@@ -450,9 +450,9 @@ What didn't work: with 256-dimensional codes, sketched losses leave some directi
   const s = pres.addSlide({ masterName: "CLOSING_DARK", sectionTitle: "Wrap-up" });
   s.addText("Takeaways", { placeholder: "title" });
   const items = [
-    ["The VAE's KL is a per-image loss", "it penalizes information, not just the mismatch between the code cloud and N(0, I)."],
-    ["Sketched losses match the whole cloud", "via random 1-D shadows: codes follow N(0, I), sharper samples at equal reconstruction, cost linear in batch."],
-    ["Next", "keep high-dimensional codes from collapsing (variance-aware sketches, more directions), more seeds, larger images."],
+    ["The VAE's KL is a per-image loss", "it penalizes information, not just the mismatch between the latent cloud and N(0, I)."],
+    ["Sketched losses match the whole cloud", "via random 1-D shadows: latents follow N(0, I), sharper samples at equal reconstruction, cost linear in batch."],
+    ["Next", "keep high-dimensional latents from collapsing (variance-aware sketches, more directions), more seeds, larger images."],
   ];
   items.forEach(([a, b], i) => {
     const y = 1.85 + i * 1.5;
