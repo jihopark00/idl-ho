@@ -23,9 +23,11 @@ if dataset == "cifar":
     D = load(ROOT / "cifar", "cpu")
     Xtr, Ytr, Xte, Yte = D["train_x"], D["train_y"], D["test_x"], D["test_y"]
     prep = to_float
-else:
-    from experiments.mnist_sweep.data import pixels  # noqa: F401  (filled in for the MNIST round)
-    raise SystemExit("mnist: TODO")
+else:  # MNIST: 59k train (official train minus 5k val), official 10k test; images padded to 32x32 as in training
+    from experiments.mnist_sweep.data import load_split, pixels
+    Xtr, Ytr = load_split(ROOT / "data" / "mnist", "train", "cpu")
+    Xte, Yte = load_split(ROOT / "data" / "mnist", "test", "cpu")
+    prep = pixels
 
 
 @torch.no_grad()

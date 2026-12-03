@@ -360,14 +360,14 @@ Result two: here the models reconstruct equally well and match the prior equally
 
 // ================================================================ 11. result 3: reconstruction vs generation
 {
-  const s = content("Experiments", "Result 3", "Same reconstruction, better samples");
-  text(s, "Each line is one method swept over its prior weight. Lower left is better on both axes.",
+  const s = content("Experiments", "Result 3", "Same reconstruction, better generation");
+  text(s, "Each line is one method swept over its prior weight. Lower right is better.",
     { x: L, y: 1.5, w: R - L, h: 0.35, fontSize: 16, color: C.accent5 });
   img(s, "frontier_talk.png", { x: L, y: 1.95, w: R - L, h: 4.6 },
     "Reconstruction PSNR vs prior-sample FID: as the VAE raises its KL weight its FID climbs fast; the sketched losses stay low. Same PSNR: FID 122 to 86 at d = 64, 102 to 93 at d = 128.");
-  cite(s, "CIFAR-10, mean of 3 seeds (hollow = 1 seed). SIGReg slices: 256 at d = 64, 4,096 at d = 128. InfoVAE (MMD) lands on the sketched curves (d = 64: FID 86.4); see cost next.", 6.6);
+  cite(s, "CIFAR-10, mean of 3 seeds (hollow = 1 seed). SIGReg slices: 256 at d = 64, 4,096 at d = 128. InfoVAE (MMD) lands on the sketched curves (d = 64: FID 86.4); cost is compared in Result 5.", 6.6);
   s.addNotes(`[3:32-3:52 | 20 s]
-Here is the whole trade-off: left is better reconstruction, down is better samples. To match the prior, the VAE must raise its KL weight, and its FID climbs fast. At the same reconstruction, the sketched losses cut FID from 122 to 86 with 64-dimensional latents, and from 102 to 93 with 128. InfoVAE's MMD lands on the same curves.`);
+Here is the whole trade-off: right is better reconstruction, down is better samples. To match the prior, the VAE must raise its KL weight, and its FID climbs fast. At the same reconstruction, the sketched losses cut FID from 122 to 86 with 64-dimensional latents, and from 102 to 93 with 128. InfoVAE's MMD lands on the same curves.`);
 }
 
 // ================================================================ 11b. result 4: linear probe
