@@ -365,7 +365,7 @@ Result two: here the models reconstruct equally well and match the prior equally
     { x: L, y: 1.5, w: R - L, h: 0.35, fontSize: 16, color: C.accent5 });
   img(s, "frontier_talk.png", { x: L, y: 1.95, w: R - L, h: 4.6 },
     "Reconstruction PSNR vs prior-sample FID: as the VAE raises its KL weight its FID climbs fast; the sketched losses stay low. Same PSNR: FID 122 to 86 at d = 64, 102 to 93 at d = 128.");
-  cite(s, "CIFAR-10, mean of 3 seeds (hollow marker = 1 seed). InfoVAE (MMD) lands on the sketched curves (d = 64: FID 86.4 at 20.8 dB); it is compared on cost next.", 6.6);
+  cite(s, "CIFAR-10, mean of 3 seeds (hollow = 1 seed). SIGReg slices: 256 at d = 64, 4,096 at d = 128. InfoVAE (MMD) lands on the sketched curves (d = 64: FID 86.4); see cost next.", 6.6);
   s.addNotes(`[3:28-3:50 | 22 s]
 Here is the whole trade-off: left is better reconstruction, down is better samples. To match the prior, the VAE must raise its KL weight, and its FID climbs fast. At the same reconstruction, the sketched losses cut FID from 122 to 86 with 64-dimensional latents, and from 102 to 93 with 128. InfoVAE's MMD lands on the sketched curves, but costs far more.`);
 }
@@ -376,8 +376,8 @@ Here is the whole trade-off: left is better reconstruction, down is better sampl
   const labels = ["256", "512", "1,024", "2,048", "4,096"];
   s.addChart(pres.charts.LINE, [
     { name: "InfoVAE (MMD)", labels, values: [8.9, 10.2, 13.3, 67.2, 282.6] },
-    { name: "Sketched: SIGReg", labels, values: [3.1, 4.6, 6.3, 11.6, 22.2] },
-    { name: "Sketched: VISReg", labels, values: [2.5, 2.7, 5.3, 9.3, 8.6] },
+    { name: "Sketched: SIGReg (256 slices)", labels, values: [3.1, 4.6, 6.3, 11.6, 22.2] },
+    { name: "Sketched: VISReg (512 slices)", labels, values: [2.5, 2.7, 5.3, 9.3, 8.6] },
   ], {
     x: L, y: 1.5, w: 7.6, h: 4.85, chartColors: [HEX.accent3, HEX.accent2, HEX.accent1], lineSize: 3,
     lineDataSymbol: "circle", lineDataSymbolSize: 8,
@@ -397,11 +397,12 @@ Here is the whole trade-off: left is better reconstruction, down is better sampl
     text(s, v, { x: 8.75, y, w: 1.85, h: 0.7, fontSize: 30, bold: true, color: col, fontFace: "+mj-lt" });
     text(s, lab, { x: 10.6, y: y + 0.18, w: 2.13, h: 0.5, fontSize: 15 });
   });
-  text(s, "At batch 8,192: SIGReg 44 ms, VISReg 18 ms; MMD did not finish (memory). At our training batch (256) all are cheap: the gap matters when batches grow.",
-    { x: 8.75, y: 5.3, w: 3.98, h: 1.1, fontSize: 13, color: C.accent5 });
-  cite(s, "Measured on a laptop GPU (Apple MPS); MMD with the IMQ kernel as in WAE. Mean of 5 repeats.");
-  s.addNotes(`[3:54-4:06 | 12 s]
-And the practical side: MMD's cost explodes with batch size, 283 milliseconds at 4096, while sketched losses grow linearly and are thirteen to thirty-three times cheaper.`);
+  text(s, [{ text: "Cost grows with the number of slices. ", options: { bold: true } },
+    { text: "SIGReg with 4,096 slices (Result 3, d = 128) takes ~500 ms at batch 4,096, more than MMD (~360 ms in the same run). VISReg gets almost the same FID (93.9 vs 93.0) with 512 slices.", options: {} }],
+    { x: 8.75, y: 5.2, w: 3.98, h: 1.3, fontSize: 12.5, color: C.accent5 });
+  cite(s, "Measured on a laptop GPU (Apple MPS); MMD with the IMQ kernel as in WAE. Mean of 5 repeats. At batch 8,192: SIGReg (256) 44 ms, VISReg 18 ms; MMD ran out of memory.");
+  s.addNotes(`[3:54-4:10 | 16 s]
+And the practical side: MMD's cost explodes with batch size, 283 milliseconds at 4096, while sketched losses grow linearly and are thirteen to thirty-three times cheaper. One caveat: SIGReg with 4096 slices, used at 128 dimensions, is not cheaper at these batch sizes.`);
 }
 
 // ================================================================ 13. limitations

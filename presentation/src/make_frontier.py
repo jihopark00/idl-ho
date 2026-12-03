@@ -1,6 +1,7 @@
 """Reconstruction (PSNR) vs generation (prior-sample FID) for the talk: VAE vs the sketched losses only.
 
-Reads ../data/frontier_points.csv (3-seed means from the CIFAR-10 stage-B runs; n_seeds = 1 is drawn hollow)
+Reads ../data/frontier_points.csv (3-seed means from the CIFAR-10 stage-B runs; n_seeds = 1 is drawn hollow).
+SIGReg at d=128 is the K = 4096 (= 32d) slice version; at d=64 it is K = 256 (K = 2048 gives the same FID).
 and writes ../figs/frontier_talk.png. One panel per latent size. Each line is one method swept over its
 prior weight (VAE: KL weight beta; sketched: lambda). The arrow marks the same-PSNR comparison.
 
@@ -35,8 +36,8 @@ PANELS = {
              names={"vae": (19.02, 172.5, "right"), "sigreg": (19.75, 81.3, "center"), "visreg": (18.60, 114, "right")},
              beta={1: (-10, 0, "right"), 7.12: (9, -2, "left"), 17.4: (9, 2, "left"), 34.8: (9, 2, "left")}),
     128: dict(xlim=(24.0, 21.95), ylim=(88, 116), pair=(("vae", 7.12), ("visreg", 600)), note=(-0.07, -6.2, "left"),
-              names={"vae": (23.45, 103.2, "center"), "sigreg": (22.27, 106.2, "center"),
-                     "visreg": (22.68, 97.2, "left")},
+              names={"vae": (23.45, 103.2, "center"), "sigreg": (22.70, 95.4, "left"),
+                     "visreg": (22.47, 103.4, "left")},
               beta={1: (0, 9, "center"), 2.5: (0, -18, "center"), 7.12: (-6, 6, "right"), 17.4: None}),
 }
 

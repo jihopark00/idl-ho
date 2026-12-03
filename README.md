@@ -35,7 +35,7 @@ The narration script and timing for each slide are in the **speaker notes** (Eng
 | 9 | Result 1: prior mismatch (Gaussian-fit KL) 10× smaller | 2:58–3:12 |
 | 10 | Result 2: samples at equal reconstruction, VAE vs sketched only (VAE β=17 blurry, FID 122 vs ~86) | 3:12–3:28 |
 | 11 | Result 3: reconstruction PSNR (x, reversed) vs prior-sample FID (y), one panel per latent size, lower-left = better; same-PSNR arrows FID 122 → 86 (d=64) and 102 → 93 (d=128); VAE vs sketched only (InfoVAE in the caption) | 3:28–3:50 |
-| 12 | Result 4: cost (at batch 4096, MMD 283 ms vs SIGReg 22 / VISReg 8.6 ms) | 3:54–4:06 |
+| 12 | Result 4: cost (at batch 4096, MMD 283 ms vs SIGReg (256 slices) 22 / VISReg (512) 8.6 ms); note that SIGReg with 4096 slices costs ~500 ms | 3:54–4:10 |
 | 13 | Limitations: d=256 collapse, tie at d=64, hybrid gave no gain | 4:06–4:26 |
 | 14 | Takeaways | 4:26–4:42 |
 | 15 | References | 4:42–4:45 |
@@ -59,9 +59,10 @@ The narration script and timing for each slide are in the **speaker notes** (Eng
 | SIGReg | 1960 | 20.87 | 0.0059 | 86.1 |
 | VISReg | 2050 | 20.87 | 0.0050 | 85.7 |
 
-**d = 128** (AE − 0.5 dB = 22.92 dB): matched (interpolated) VAE 102.2 / MMD 99.1 / SIGReg 97.0 / VISReg 93.9 (all 3 seeds).
+**d = 128** (AE − 0.5 dB = 22.92 dB): matched (interpolated) VAE 102.2 / MMD 99.1 / SIGReg (K = 4096 = 32d slices) 93.0 / VISReg 93.9 (all 3 seeds).
+SIGReg with the old K = 256 slices: 97.0 (ablation). Slide 11 plots the K = 4096 runs at d = 128 and K = 256 at d = 64 (K = 2048 at d = 64 gives the same FID, 86.3).
 Slide 11 uses two real runs at the same PSNR: VAE β=7.12 (22.94 dB, FID 101.9) vs VISReg λ=600 (22.96 dB, FID 92.8).
-Best weight (PSNR ≥ 22.92): VAE 95.0 (23.78 dB) / MMD 92.2 / SIGReg 92.4 / VISReg 92.7 / CWAE 90.8.
+Best weight (PSNR ≥ 22.92): VAE 95.0 (23.78 dB) / MMD 92.2 / SIGReg (K = 4096) 92.4 / VISReg 92.7 / CWAE 90.8.
 
 **d = 256**: VAE 108–114 vs SIGReg 133, CWAE 123 → the sketched losses lose (42/256 directions squashed).
 
@@ -71,6 +72,9 @@ Best weight (PSNR ≥ 22.92): VAE 95.0 (23.78 dB) / MMD 92.2 / SIGReg 92.4 / VIS
 - At d=128 the sketched losses beat the VAE by 2–3 FID at best weight, but the VAE then reconstructs ~0.5 dB better.
 - Why VISReg is the lead method: in the rank-collapse probe it detects axis-aligned collapse 2–3× better than SIGReg/MMD, and at d=128 matched reconstruction it was best (93.9). The empirical gap is small, so SIGReg and VISReg are presented as one "sketched" family.
 - SIGReg+SACReg was run for reference only and is not part of the method.
+- **Cost vs slices.** SIGReg's cost is linear in batch × slices. With K = 4096 (used at d = 128) one loss evaluation takes
+  45 / 61 / 145 / 286 / 503 ms at batch 256 / 512 / 1k / 2k / 4k, more than MMD (12 / 11 / 16 / 75 / 362 ms in the same run, Apple MPS).
+  VISReg (512 slices) reaches almost the same d = 128 FID (93.9 vs 93.0) at 3–17 ms. Slide 12 says this.
 
 ## 4. File map
 
