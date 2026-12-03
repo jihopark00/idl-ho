@@ -358,36 +358,16 @@ Result one: the sketched loss makes the latents really follow the prior. On thei
 Result two: here the models reconstruct equally well and match the prior equally well. To get there, the VAE needs a seventeen times stronger KL weight, which erases information: its samples are blurry, FID 122. Both sketched losses stay sharp, around 86.`);
 }
 
-// ================================================================ 11. result 3: numbers
+// ================================================================ 11. result 3: reconstruction vs generation
 {
-  const s = content("Experiments", "Result 3", "Sketched losses give the best samples");
-  text(s, "Prior-sample FID at matched reconstruction quality", { x: L, y: 1.5, w: R - L, h: 0.35, fontSize: 16, color: C.accent5 });
-  const cats = ["VAE (KL)", "InfoVAE (MMD)", "Sketched: SIGReg", "Sketched: VISReg"];
-  const panels = [
-    ["Latent size 64  (PSNR ≈ 20.8 dB)", [122.0, 86.4, 86.1, 85.7], "−30%", "VISReg 85.7 vs VAE 122.0"],
-    ["Latent size 128  (PSNR = 22.9 dB)", [102.3, 99.4, 96.2, 94.1], "−8%", "VISReg 94.1 vs VAE 102.3"],
-  ];
-  const pw = 5.85, pg = R - L - 2 * pw;
-  panels.forEach(([title, vals, pct, sub], i) => {
-    const x = L + i * (pw + pg);
-    s.addChart(pres.charts.BAR, [{ name: "FID", labels: cats, values: vals }], {
-      x, y: 1.95, w: pw, h: 3.55, barDir: "bar", barGapWidthPct: 45, catAxisOrientation: "maxMin",
-      chartColors: [HEX.accent4, HEX.accent3, HEX.accent2, HEX.accent1],
-      showTitle: true, title, titleFontSize: 15, titleColor: HEX.dk1, titleFontFace: "+mn-lt",
-      showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0", dataLabelFontSize: 13,
-      dataLabelColor: HEX.dk1, dataLabelFontFace: "+mn-lt", showLegend: false,
-      catAxisLabelFontSize: 13, catAxisLabelColor: HEX.dk1, catAxisLabelFontFace: "+mn-lt",
-      valAxisHidden: true, valAxisMinVal: 0, valAxisMaxVal: 140,
-      valGridLine: { style: "none" }, catGridLine: { style: "none" },
-    });
-    text(s, "←  shorter bar = better (lower FID)", { x: x + 1.6, y: 5.5, w: pw - 1.6, h: 0.3, fontSize: 13, bold: true, color: C.accent2, align: "center" });
-    text(s, [{ text: pct, options: { bold: true, color: C.accent1, fontSize: 26, fontFace: "+mj-lt" } },
-      { text: `   FID vs the VAE  (${sub})`, options: { fontSize: 14 } }],
-    { x, y: 5.85, w: pw, h: 0.55, align: "center", valign: "middle" });
-  });
-  cite(s, "Mean of 3 seeds except InfoVAE at d = 128 (1 seed). d = 64: runs at PSNR 20.78–20.87 dB; d = 128: interpolated to 22.92 dB between neighboring weights.");
+  const s = content("Experiments", "Result 3", "Same reconstruction, better samples");
+  text(s, "Each line is one method swept over its prior weight. Lower left is better on both axes.",
+    { x: L, y: 1.5, w: R - L, h: 0.35, fontSize: 16, color: C.accent5 });
+  img(s, "frontier_talk.png", { x: L, y: 1.95, w: R - L, h: 4.6 },
+    "Reconstruction PSNR vs prior-sample FID: as the VAE raises its KL weight its FID climbs fast; the sketched losses stay low. Same PSNR: FID 122 to 86 at d = 64, 102 to 93 at d = 128.");
+  cite(s, "CIFAR-10, mean of 3 seeds (hollow marker = 1 seed). InfoVAE (MMD) lands on the sketched curves (d = 64: FID 86.4 at 20.8 dB); it is compared on cost next.", 6.6);
   s.addNotes(`[3:28-3:50 | 22 s]
-In numbers, at matched reconstruction quality: with 64-dimensional latents the sketched losses cut FID from 122 to about 86, thirty percent lower, on par with InfoVAE's MMD. With 128-dimensional latents VISReg is best, 94 versus 102 for the VAE, and also ahead of MMD.`);
+Here is the whole trade-off: left is better reconstruction, down is better samples. To match the prior, the VAE must raise its KL weight, and its FID climbs fast. At the same reconstruction, the sketched losses cut FID from 122 to 86 with 64-dimensional latents, and from 102 to 93 with 128. InfoVAE's MMD lands on the sketched curves, but costs far more.`);
 }
 
 // ================================================================ 12. result 4: cost

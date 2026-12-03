@@ -34,7 +34,7 @@ The narration script and timing for each slide are in the **speaker notes** (Eng
 | 8 | Setup: CIFAR-10, conv AE, d=64/128, matched-reconstruction protocol | 2:38–2:58 |
 | 9 | Result 1: prior mismatch (Gaussian-fit KL) 10× smaller | 2:58–3:12 |
 | 10 | Result 2: samples at equal reconstruction, VAE vs sketched only (VAE β=17 blurry, FID 122 vs ~86) | 3:12–3:28 |
-| 11 | Result 3: horizontal FID bars per latent size (lower = better), −30% / −8% vs VAE; no AE, no best-weight table | 3:28–3:50 |
+| 11 | Result 3: reconstruction PSNR (x, reversed) vs prior-sample FID (y), one panel per latent size, lower-left = better; same-PSNR arrows FID 122 → 86 (d=64) and 102 → 93 (d=128); VAE vs sketched only (InfoVAE in the caption) | 3:28–3:50 |
 | 12 | Result 4: cost (at batch 4096, MMD 283 ms vs SIGReg 22 / VISReg 8.6 ms) | 3:54–4:06 |
 | 13 | Limitations: d=256 collapse, tie at d=64, hybrid gave no gain | 4:06–4:26 |
 | 14 | Takeaways | 4:26–4:42 |
@@ -44,7 +44,6 @@ The narration script and timing for each slide are in the **speaker notes** (Eng
 
 ### TODO (presentation)
 - [ ] Put the team name in place of `Team [TEAM NAME]` on slide 1 (`TEAM` constant at the top of `presentation/src/build_deck.js`).
-- [ ] When the remaining runs (pilot round I) finish, update the d=128 MMD numbers (now 1 seed, marked *).
 - [ ] Record the narration (≤ 5:00). The GIF on slide 7 plays in PowerPoint slideshow mode.
 - [ ] Check the Piazza post (grading info) for updates.
 
@@ -60,15 +59,17 @@ The narration script and timing for each slide are in the **speaker notes** (Eng
 | SIGReg | 1960 | 20.87 | 0.0059 | 86.1 |
 | VISReg | 2050 | 20.87 | 0.0050 | 85.7 |
 
-**d = 128** (AE − 0.5 dB = 22.92 dB): matched (interpolated) VAE 102.3 / MMD 99.4 (1 seed) / SIGReg 96.2 / VISReg 94.1.
-Best weight (PSNR ≥ 22.92): VAE 95.0 (23.78 dB) / MMD 92.3 (1 seed) / SIGReg 92.4 / VISReg 92.9 / CWAE 90.8.
+**d = 128** (AE − 0.5 dB = 22.92 dB): matched (interpolated) VAE 102.2 / MMD 99.1 / SIGReg 97.0 / VISReg 93.9 (all 3 seeds).
+Slide 11 uses two real runs at the same PSNR: VAE β=7.12 (22.94 dB, FID 101.9) vs VISReg λ=600 (22.96 dB, FID 92.8).
+Best weight (PSNR ≥ 22.92): VAE 95.0 (23.78 dB) / MMD 92.2 / SIGReg 92.4 / VISReg 92.7 / CWAE 90.8.
 
 **d = 256**: VAE 108–114 vs SIGReg 133, CWAE 123 → the sketched losses lose (42/256 directions squashed).
 
 **Honesty notes**
 - At d=64, the default VAE (β=1) has better PSNR and the same FID. The sketched advantage there is the *prior match* (10×), not FID.
+  Slide 11 shows this point on purpose (β = 1, lower left), and slide 13 says it out loud. Keep both.
 - At d=128 the sketched losses beat the VAE by 2–3 FID at best weight, but the VAE then reconstructs ~0.5 dB better.
-- Why VISReg is the lead method: in the rank-collapse probe it detects axis-aligned collapse 2–3× better than SIGReg/MMD, and at d=128 matched reconstruction it was best (94.1). The empirical gap is small, so SIGReg and VISReg are presented as one "sketched" family.
+- Why VISReg is the lead method: in the rank-collapse probe it detects axis-aligned collapse 2–3× better than SIGReg/MMD, and at d=128 matched reconstruction it was best (93.9). The empirical gap is small, so SIGReg and VISReg are presented as one "sketched" family.
 - SIGReg+SACReg was run for reference only and is not part of the method.
 
 ## 4. File map
@@ -82,8 +83,10 @@ presentation/
   src/build_deck.js           script that generated the deck (pptxgenjs)
   src/make_figs.py            slide figures (reads data/*.npz)
   src/make_anim.py            sketch_anim.gif (projection → match to Gaussian animation)
+  src/make_frontier.py        frontier_talk.png (slide 11, reads data/frontier_points.csv)
   src/viz_export.py           exports npz from trained checkpoints on the cluster node
-  data/                       prior samples, reconstructions, latent covariance spectra/projections (npz)
+  data/                       prior samples, reconstructions, latent covariance spectra/projections (npz);
+                              frontier_points.csv = CIFAR seed means (PSNR, prior FID, Gaussian-fit KL) per method and weight
   figs/                       generated figures
 ```
 
@@ -93,6 +96,7 @@ presentation/
 cd presentation
 python src/make_figs.py        # numpy, scipy, matplotlib, pillow
 python src/make_anim.py        # ~40 s; writes figs/sketch_anim.gif
+python src/make_frontier.py    # writes figs/frontier_talk.png
 npm install pptxgenjs@3.12.0
 node src/build_deck.js         # overwrites vae_done_right_talk.pptx
 ```
