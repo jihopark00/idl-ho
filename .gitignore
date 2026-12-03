@@ -1,0 +1,16 @@
+# LaTeX build files
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+# node / OS
+node_modules/
+.DS_Store
+# never commit credentials or agent skill files
+SKILL.md
+git.md
+*.env

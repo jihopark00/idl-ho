@@ -1,0 +1,6 @@
+{
+  "name": "vae-done-right-talk",
+  "private": true,
+  "scripts": { "build": "node src/build_deck.js" },
+  "dependencies": { "pptxgenjs": "3.12.0" }
+}

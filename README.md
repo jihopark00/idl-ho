@@ -1,0 +1,101 @@
+# Variational Autoencoder Done Right? — 11-785 final project
+
+Taehyeon An · Sangwon Bae · Sanghyun Ahn · Jiho Park (Carnegie Mellon University)
+
+This repo has the **report draft** (`neurips_2019.tex`, NeurIPS template) and the **5-minute video slides**
+(`presentation/vae_done_right_talk.pptx`). They are handed over so another teammate can keep working on them.
+
+## 1. One-line story (framing)
+
+1. The VAE's goal is for the cloud of all codes, q(z), to equal the prior N(0, I).
+2. But the KL loss is **per image**. Its average = I(x; z) + KL(q(z) ‖ N(0, I)) (ELBO surgery, Hoffman & Johnson 2016).
+   So it also erases **mutual information**, and the codes don't actually follow N(0, I) (VAE codes: 2.0× too wide / 0.7× too narrow along some directions).
+3. InfoVAE spotted the same problem and added MMD, but MMD compares every pair, so its cost grows with batch².
+4. Recent **sketched** tests (SIGReg/LeJEPA, VISReg) compare random 1-D shadows to N(0, 1): cost is linear in batch.
+   → Train the VAE with reconstruction + λ·sketched mismatch (deterministic encoder, no KL).
+
+Latent flow and GMM samplers are **left out on purpose**. The talk only covers the original VI goal: generating by sampling the prior N(0, I) and decoding.
+
+## 2. Slides (15 slides, about 4:45, limit 5:00)
+
+The narration script and timing for each slide are in the **speaker notes** (English).
+
+| # | slide | time |
+|---|---|---|
+| 1 | Title (team name, members) | 0:00–0:08 |
+| 2 | A VAE = encoder/decoder; generation = decode a random code z~N(0,I) | 0:08–0:30 |
+| 3 | Plain AE codes are ~6× wider than N(0,I) → gray blobs (FID 364) vs VAE (85) | 0:30–0:46 |
+| 4 | **Key idea**: the KL is per-image = I(x;z) + KL(q(z)‖p) (no derivation, conclusion only) + toy figure | 0:46–1:28 |
+| 5 | Evidence: VAE codes 2.0× / 0.7× of the prior | 1:28–1:40 |
+| 6 | Related work: MMD (all pairs, batch²) vs sketching (1-D shadows) | 1:40–2:00 |
+| 7 | Our approach: animation (sketch_anim.gif) + 3 steps + loss | 2:00–2:38 |
+| 8 | Setup: CIFAR-10, conv AE, d=64/128, matched-reconstruction protocol | 2:38–2:58 |
+| 9 | Result 1: prior mismatch (Gaussian-fit KL) 10× smaller | 2:58–3:12 |
+| 10 | Result 2: samples at equal reconstruction (VAE β=17 blurry, FID 122 vs ~86) | 3:12–3:30 |
+| 11 | Result 3: FID bar chart + best-weight table (honest caveats) | 3:30–3:54 |
+| 12 | Result 4: cost (at batch 4096, MMD 283 ms vs SIGReg 22 / VISReg 8.6 ms) | 3:54–4:06 |
+| 13 | Limitations: d=256 collapse, tie at d=64, hybrid gave no gain | 4:06–4:26 |
+| 14 | Takeaways | 4:26–4:42 |
+| 15 | References | 4:42–4:45 |
+
+> The video must start with the title slide (project title, team name, members). It is rejected if longer than 5:10.
+
+### TODO (presentation)
+- [ ] Put the team name in place of `Team [TEAM NAME]` on slide 1 (`TEAM` constant at the top of `presentation/src/build_deck.js`).
+- [ ] When the remaining runs (pilot round I) finish, update the d=128 MMD numbers (now 1 seed, marked *).
+- [ ] Record the narration (≤ 5:00). The GIF on slide 7 plays in PowerPoint slideshow mode.
+- [ ] Check the Piazza post (grading info) for updates.
+
+## 3. Key numbers (CIFAR-10, conv AE, 100 epochs, 3-seed means unless noted)
+
+**d = 64, matched reconstruction (PSNR ≈ 20.8 dB)**
+
+| method | λ | PSNR | prior mismatch (Gaussian-fit KL) | prior FID |
+|---|---|---|---|---|
+| VAE (default β=1) | 1 | 21.42 | 0.063 | 85.4 |
+| VAE (strong KL) | 17.4 | 20.78 | 0.0059 | 122.0 |
+| InfoVAE (MMD) | 1020 | 20.80 | 0.0075 | 86.4 |
+| SIGReg | 1960 | 20.87 | 0.0059 | 86.1 |
+| VISReg | 2050 | 20.87 | 0.0050 | 85.7 |
+
+**d = 128** (AE − 0.5 dB = 22.92 dB): matched (interpolated) VAE 102.3 / MMD 99.4 (1 seed) / SIGReg 96.2 / VISReg 94.1.
+Best weight (PSNR ≥ 22.92): VAE 95.0 (23.78 dB) / MMD 92.3 (1 seed) / SIGReg 92.4 / VISReg 92.9 / CWAE 90.8.
+
+**d = 256**: VAE 108–114 vs SIGReg 133, CWAE 123 → the sketched losses lose (42/256 directions squashed).
+
+**Honesty notes**
+- At d=64, the default VAE (β=1) has better PSNR and the same FID. The sketched advantage there is the *prior match* (10×), not FID.
+- At d=128 the sketched losses beat the VAE by 2–3 FID at best weight, but the VAE then reconstructs ~0.5 dB better.
+- Why VISReg is the lead method: in the rank-collapse probe it detects axis-aligned collapse 2–3× better than SIGReg/MMD, and at d=128 matched reconstruction it was best (94.1). The empirical gap is small, so SIGReg and VISReg are presented as one "sketched" family.
+- SIGReg+SACReg was run for reference only and is not part of the method.
+
+## 4. File map
+
+```
+neurips_2019.tex / .pdf, references.bib, neurips_2019.sty   report draft (and current PDF build)
+EXPERIMENT_PLAN.md                                          full experiment log (Korean)
+figures/, stage_s/, analysis/                               report figures, CSVs, analysis scripts
+presentation/
+  vae_done_right_talk.pptx    slides (edit this directly in PowerPoint)
+  src/build_deck.js           script that generated the deck (pptxgenjs)
+  src/make_figs.py            slide figures (reads data/*.npz)
+  src/make_anim.py            sketch_anim.gif (projection → match to Gaussian animation)
+  src/viz_export.py           exports npz from trained checkpoints on the cluster node
+  data/                       prior samples, reconstructions, code covariance spectra/projections (npz)
+  figs/                       generated figures
+```
+
+## 5. Regenerating
+
+```bash
+cd presentation
+python src/make_figs.py        # numpy, scipy, matplotlib, pillow
+python src/make_anim.py        # ~40 s; writes figs/sketch_anim.gif
+npm install pptxgenjs@3.12.0
+node src/build_deck.js         # overwrites vae_done_right_talk.pptx
+```
+
+`build_deck.js` uses theme colors (scheme colors). Without the `PPTX_APPLY_THEME` script, rebuilt colors fall back to Office defaults.
+So **editing the pptx directly in PowerPoint is recommended.** If you rebuild with the script, check the colors.
+
+LaTeX: `latexmk -pdf neurips_2019.tex`
