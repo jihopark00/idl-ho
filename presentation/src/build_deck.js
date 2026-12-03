@@ -292,7 +292,7 @@ So can we just minimize the second term directly? Not exactly: we only see sampl
   text(s, "Why it works: a cloud is N(0, I) exactly when every 1-D shadow is N(0, 1) (Cramér–Wold theorem).",
     { x: 9.55, y: 5.15, w: 3.2, h: 1.1, fontSize: 14, italic: true, color: C.accent5 });
   cite(s, "Sketched tests: SIGReg (Balestriero & LeCun, 2025), VISReg (Wu et al., 2026). Encoder is deterministic: latent = encoder(image).");
-  s.addNotes(`[2:00-2:38 | 38 s]
+  s.addNotes(`[2:04-2:42 | 38 s]
 Here is our approach. Take a batch of latents, pick a random direction, and look at the latents' shadow on it: a one-dimensional histogram. If the cloud is Gaussian, every shadow is a standard bell curve, and the reverse is also true. So we measure how far each shadow is from the bell and nudge the latents to close the gap, with fresh directions at every step. In the animation, a crescent turns into a Gaussian. Our loss is reconstruction error plus lambda times this sketched mismatch. There is no per-image KL, so nothing pushes information out of the latent.`);
 }
 
@@ -316,7 +316,7 @@ pres.addSection({ title: "Experiments" });
   box(s, [{ text: "Fair comparison: matched reconstruction", options: { bold: true, breakLine: true } },
     { text: "Every method has a weight λ: stronger prior matching → worse reconstruction. We sweep λ and compare FID at the same reconstruction quality (PSNR ≈ plain AE − 0.5 dB).", options: { fontSize: 15 } }],
   { x: 7.3, y: 3.65, w: 5.43, h: 2.0, fontSize: 17, align: "left", valign: "middle", margin: 0.2 });
-  s.addNotes(`[2:38-2:58 | 20 s]
+  s.addNotes(`[2:42-3:02 | 20 s]
 We train a convolutional autoencoder on CIFAR-10 with 64- or 128-dimensional latents, and compare the VAE's KL, InfoVAE's MMD, and two sketched losses, SIGReg and VISReg. Each method has a weight that trades reconstruction against prior matching, so we sweep it and compare at equal reconstruction quality. Our metric is FID of images decoded from random latents: lower is better.`);
 }
 
@@ -330,7 +330,7 @@ We train a convolutional autoencoder on CIFAR-10 with 64- or 128-dimensional lat
   box(s, "The VAE reaches this match only with a 17× stronger KL weight, and that erases information (next slide).",
     { x: L, y: 5.55, w: R - L, h: 0.7, fontSize: 17 });
   cite(s, "Gaussian-fit KL = KL(N(mean, covariance of latents) ‖ N(0, I)) per dimension, 5k validation latents, mean of 3 seeds.");
-  s.addNotes(`[2:58-3:12 | 14 s]
+  s.addNotes(`[3:02-3:16 | 14 s]
 Result one: the sketched loss makes the latents really follow the prior. On their most stretched direction, VISReg's latents match the bell curve while the VAE's are twice too wide. Overall, the mismatch is about ten times smaller.`);
 }
 
@@ -354,7 +354,7 @@ Result one: the sketched loss makes the latents really follow the prior. On thei
   text(s, "To match the prior this well, the VAE must raise its KL weight, which blurs every sample. The sketched losses don't.",
     { x: L, y: 6.08, w: R - L, h: 0.4, fontSize: 16, align: "center" });
   cite(s, "FID (lower = better): mean of 3 seeds; samples from seed 0. CIFAR-10. InfoVAE (MMD) is compared in the numbers on the next slide.");
-  s.addNotes(`[3:12-3:28 | 16 s]
+  s.addNotes(`[3:16-3:32 | 16 s]
 Result two: here the models reconstruct equally well and match the prior equally well. To get there, the VAE needs a seventeen times stronger KL weight, which erases information: its samples are blurry, FID 122. Both sketched losses stay sharp, around 86.`);
 }
 
@@ -366,13 +366,47 @@ Result two: here the models reconstruct equally well and match the prior equally
   img(s, "frontier_talk.png", { x: L, y: 1.95, w: R - L, h: 4.6 },
     "Reconstruction PSNR vs prior-sample FID: as the VAE raises its KL weight its FID climbs fast; the sketched losses stay low. Same PSNR: FID 122 to 86 at d = 64, 102 to 93 at d = 128.");
   cite(s, "CIFAR-10, mean of 3 seeds (hollow = 1 seed). SIGReg slices: 256 at d = 64, 4,096 at d = 128. InfoVAE (MMD) lands on the sketched curves (d = 64: FID 86.4); see cost next.", 6.6);
-  s.addNotes(`[3:28-3:50 | 22 s]
-Here is the whole trade-off: left is better reconstruction, down is better samples. To match the prior, the VAE must raise its KL weight, and its FID climbs fast. At the same reconstruction, the sketched losses cut FID from 122 to 86 with 64-dimensional latents, and from 102 to 93 with 128. InfoVAE's MMD lands on the sketched curves, but costs far more.`);
+  s.addNotes(`[3:32-3:52 | 20 s]
+Here is the whole trade-off: left is better reconstruction, down is better samples. To match the prior, the VAE must raise its KL weight, and its FID climbs fast. At the same reconstruction, the sketched losses cut FID from 122 to 86 with 64-dimensional latents, and from 102 to 93 with 128. InfoVAE's MMD lands on the same curves.`);
 }
 
-// ================================================================ 12. result 4: cost
+// ================================================================ 11b. result 4: linear probe
 {
-  const s = content("Experiments", "Result 4", "Sketched losses stay cheap as the batch grows");
+  const s = content("Experiments", "Result 4", "The latents also keep more meaning");
+  text(s, "Linear probe: train a linear classifier on the frozen latents (CIFAR-10 train), report test accuracy. Chance = 10%.",
+    { x: L, y: 1.5, w: R - L, h: 0.35, fontSize: 16, color: C.accent5 });
+  const cats = ["VAE, default (β = 1)", "VAE, same PSNR", "Sketched: SIGReg", "Sketched: VISReg"];
+  const panels = [
+    ["Latent size 64", [40.2, 38.2, 43.4, 42.7], "+5", "points vs the VAE at the same PSNR (SIGReg 43.4 vs 38.2)"],
+    ["Latent size 128", [42.4, 40.8, 45.4, 46.2], "+5", "points vs the VAE at the same PSNR (VISReg 46.2 vs 40.8)"],
+  ];
+  const pw = 5.85, pg = R - L - 2 * pw;
+  panels.forEach(([title, vals, big, sub], i) => {
+    const x = L + i * (pw + pg);
+    s.addChart(pres.charts.BAR, [{ name: "Linear-probe accuracy (%)", labels: cats, values: vals }], {
+      x, y: 1.95, w: pw, h: 3.55, barDir: "bar", barGapWidthPct: 45, catAxisOrientation: "maxMin",
+      chartColors: ["F2B49A", HEX.accent4, HEX.accent2, HEX.accent1],
+      showTitle: true, title, titleFontSize: 15, titleColor: HEX.dk1, titleFontFace: "+mn-lt",
+      showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0", dataLabelFontSize: 13,
+      dataLabelColor: HEX.dk1, dataLabelFontFace: "+mn-lt", showLegend: false,
+      catAxisLabelFontSize: 13, catAxisLabelColor: HEX.dk1, catAxisLabelFontFace: "+mn-lt",
+      valAxisHidden: true, valAxisMinVal: 0, valAxisMaxVal: 55,
+      valGridLine: { style: "none" }, catGridLine: { style: "none" },
+    });
+    text(s, "longer bar  →", { x: x + 1.6, y: 5.5, w: pw - 1.6, h: 0.3, fontSize: 13, bold: true, color: C.accent5, align: "center" });
+    text(s, [{ text: big, options: { bold: true, color: C.accent1, fontSize: 26, fontFace: "+mj-lt" } },
+      { text: `  ${sub}`, options: { fontSize: 14 } }],
+    { x, y: 5.85, w: pw, h: 0.55, align: "center", valign: "middle" });
+  });
+  text(s, "Mean of 3 seeds. Same PSNR: 20.8–20.9 dB (d = 64); 22.9–23.0 dB (d = 128; SIGReg with 4,096 slices interpolated). The default VAE reconstructs better (21.4 / 23.7 dB). Plain AE: 41.6 / 41.4. InfoVAE (MMD): 43.9 / 45.0.",
+    { x: L, y: 6.5, w: R - L, h: 0.45, fontSize: 11, color: C.accent5, italic: true });
+  s.addNotes(`[3:52-4:06 | 14 s]
+Do the latents also keep more meaning? We train a linear classifier on the frozen latents. At the same reconstruction, the sketched latents are about five points more accurate than the VAE's, and they even beat the default VAE, which reconstructs better.`);
+}
+
+// ================================================================ 12. result 5: cost
+{
+  const s = content("Experiments", "Result 5", "Sketched losses stay cheap as the batch grows");
   const labels = ["256", "512", "1,024", "2,048", "4,096"];
   s.addChart(pres.charts.LINE, [
     { name: "InfoVAE (MMD)", labels, values: [8.9, 10.2, 13.3, 67.2, 282.6] },
@@ -398,11 +432,11 @@ Here is the whole trade-off: left is better reconstruction, down is better sampl
     text(s, lab, { x: 10.6, y: y + 0.18, w: 2.13, h: 0.5, fontSize: 15 });
   });
   text(s, [{ text: "Cost grows with the number of slices. ", options: { bold: true } },
-    { text: "SIGReg with 4,096 slices (Result 3, d = 128) takes ~500 ms at batch 4,096, more than MMD (~360 ms in the same run). VISReg gets almost the same FID (93.9 vs 93.0) with 512 slices.", options: {} }],
-    { x: 8.75, y: 5.2, w: 3.98, h: 1.3, fontSize: 12.5, color: C.accent5 });
+    { text: "With 4,096 slices (Result 3, d = 128) SIGReg takes ~500 ms at batch 4,096, more than MMD (~360 ms); it wins only past batch ≈ 32·d. In our training (batch 256, RTX 3090) every loss is small next to the network: 46 vs 45 ms per step.", options: {} }],
+    { x: 8.75, y: 5.1, w: 3.98, h: 1.45, fontSize: 12, color: C.accent5 });
   cite(s, "Measured on a laptop GPU (Apple MPS); MMD with the IMQ kernel as in WAE. Mean of 5 repeats. At batch 8,192: SIGReg (256) 44 ms, VISReg 18 ms; MMD ran out of memory.");
-  s.addNotes(`[3:54-4:10 | 16 s]
-And the practical side: MMD's cost explodes with batch size, 283 milliseconds at 4096, while sketched losses grow linearly and are thirteen to thirty-three times cheaper. One caveat: SIGReg with 4096 slices, used at 128 dimensions, is not cheaper at these batch sizes.`);
+  s.addNotes(`[4:06-4:20 | 14 s]
+On cost: MMD grows with the batch squared, sketched losses grow linearly, and at batch 4096 they are thirteen to thirty-three times cheaper. With 4096 slices SIGReg is not, but in our training every loss is small next to the network.`);
 }
 
 // ================================================================ 13. limitations
@@ -422,8 +456,8 @@ pres.addSection({ title: "Wrap-up" });
     { text: "some d = 128 settings still have 1 seed; more runs are in progress.", options: {} },
   ], { x: 7.1, y: 1.6, w: 5.63, h: 4.6, fontSize: 16, paraSpaceAfter: 12, isTextBox: true, margin: 0, valign: "top",
     color: C.text1 });
-  s.addNotes(`[4:06-4:26 | 20 s]
-What didn't work: with 256-dimensional latents, sketched losses leave some directions squashed, because random one-dimensional shadows barely notice a few flat directions, and FID falls behind the VAE. At 64 dimensions a default VAE already reaches the same FID. And combining KL with a sketched loss did not help so far.`);
+  s.addNotes(`[4:20-4:35 | 15 s]
+What didn't work: with 256-dimensional latents, random shadows miss a few flat directions, and FID falls behind the VAE. At 64 dimensions a default VAE reaches the same FID. And KL plus a sketched loss did not help so far.`);
 }
 
 // ================================================================ 14. takeaways
@@ -432,7 +466,7 @@ What didn't work: with 256-dimensional latents, sketched losses leave some direc
   s.addText("Takeaways", { placeholder: "title" });
   const items = [
     ["The VAE's KL is a per-image loss", "it penalizes information, not just the mismatch between the latent cloud and N(0, I)."],
-    ["Sketched losses match the whole cloud", "via random 1-D shadows: latents follow N(0, I), sharper samples at equal reconstruction, cost linear in batch."],
+    ["Sketched losses match the whole cloud", "via random 1-D shadows: latents follow N(0, I); at equal reconstruction, sharper samples and more linearly decodable latents; cost linear in batch."],
     ["Next", "keep high-dimensional latents from collapsing (variance-aware sketches, more directions), more seeds, larger images."],
   ];
   items.forEach(([a, b], i) => {
@@ -444,8 +478,8 @@ What didn't work: with 256-dimensional latents, sketched losses leave some direc
       { x: L + 1.0, y: y - 0.05, w: 11.1, h: 1.2, fontSize: 18, color: C.background1 });
   });
   text(s, "Thank you!", { x: L, y: 6.3, w: R - L, h: 0.5, fontSize: 22, bold: true, color: C.background1, align: "right" });
-  s.addNotes(`[4:26-4:42 | 16 s]
-To sum up: the VAE's KL works per image and erases information. Sketched losses match the whole cloud to the prior through random shadows, cheaply, with sharper samples at equal reconstruction. Next, we will fix the high-dimensional case. Thank you!`);
+  s.addNotes(`[4:35-4:51 | 16 s]
+To sum up: the VAE's KL works per image and erases information. Sketched losses match the whole cloud to the prior through random shadows, with sharper samples and more meaningful latents at equal reconstruction. Next, we will fix the high-dimensional case. Thank you!`);
 }
 
 // ================================================================ 15. references
@@ -468,8 +502,8 @@ To sum up: the VAE's KL works per image and erases information. Sketched losses 
   s.addText(refs.map((r, i) => ({ text: r, options: { breakLine: i < refs.length - 1, bullet: { type: "number" } } })),
     { x: L, y: 1.6, w: R - L, h: 5.2, fontSize: 13, paraSpaceAfter: 6, isTextBox: true, margin: 0, valign: "top",
       color: C.text1 });
-  s.addNotes(`[4:42-4:45 | 3 s]
-(No narration: show the references briefly. Total: about 4:45.)`);
+  s.addNotes(`[4:51-4:54 | 3 s]
+(No narration: show the references briefly. Total: about 4:54.)`);
 }
 
 pres.writeFile({ fileName: OUT }).then(async () => {

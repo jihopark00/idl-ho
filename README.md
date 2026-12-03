@@ -18,7 +18,7 @@ Latent flow and GMM samplers are **left out on purpose**. The talk only covers t
 
 Wording: the slides say **latent** (not "code") for z.
 
-## 2. Slides (15 slides, about 4:45, limit 5:00)
+## 2. Slides (16 slides, about 4:54, limit 5:00)
 
 The narration script and timing for each slide are in the **speaker notes** (English).
 
@@ -30,15 +30,16 @@ The narration script and timing for each slide are in the **speaker notes** (Eng
 | 4 | **Key idea**: the KL is per-image = I(x;z) + KL(q(z)‖p) (no derivation, conclusion only) + toy figure | 0:46–1:28 |
 | 5 | Evidence: VAE latents 2.0× / 0.7× of the prior | 1:28–1:40 |
 | 6 | "Can we just minimize KL(q(z)‖N(0,I))?" → no closed form; MMD (all pairs, batch²) vs sketching (1-D shadows) | 1:40–2:04 |
-| 7 | Our approach: animation (sketch_anim.gif) + 3 steps + loss | 2:00–2:38 |
-| 8 | Setup: CIFAR-10, conv AE, d=64/128, matched-reconstruction protocol | 2:38–2:58 |
-| 9 | Result 1: prior mismatch (Gaussian-fit KL) 10× smaller | 2:58–3:12 |
-| 10 | Result 2: samples at equal reconstruction, VAE vs sketched only (VAE β=17 blurry, FID 122 vs ~86) | 3:12–3:28 |
-| 11 | Result 3: reconstruction PSNR (x, reversed) vs prior-sample FID (y), one panel per latent size, lower-left = better; same-PSNR arrows FID 122 → 86 (d=64) and 102 → 93 (d=128); VAE vs sketched only (InfoVAE in the caption) | 3:28–3:50 |
-| 12 | Result 4: cost (at batch 4096, MMD 283 ms vs SIGReg (256 slices) 22 / VISReg (512) 8.6 ms); note that SIGReg with 4096 slices costs ~500 ms | 3:54–4:10 |
-| 13 | Limitations: d=256 collapse, tie at d=64, hybrid gave no gain | 4:06–4:26 |
-| 14 | Takeaways | 4:26–4:42 |
-| 15 | References | 4:42–4:45 |
+| 7 | Our approach: animation (sketch_anim.gif) + 3 steps + loss | 2:04–2:42 |
+| 8 | Setup: CIFAR-10, conv AE, d=64/128, matched-reconstruction protocol | 2:42–3:02 |
+| 9 | Result 1: prior mismatch (Gaussian-fit KL) 10× smaller | 3:02–3:16 |
+| 10 | Result 2: samples at equal reconstruction, VAE vs sketched only (VAE β=17 blurry, FID 122 vs ~86) | 3:16–3:32 |
+| 11 | Result 3: reconstruction PSNR (x, reversed) vs prior-sample FID (y), one panel per latent size, lower-left = better; same-PSNR arrows FID 122 → 86 (d=64) and 102 → 93 (d=128); VAE vs sketched only (InfoVAE in the caption); SIGReg = 4096 slices at d=128 | 3:32–3:52 |
+| 12 | Result 4: linear probe on frozen latents, +5 points vs the VAE at the same PSNR (d=64: 43.4 vs 38.2; d=128: 46.2 vs 40.8); sketched also beat the default VAE | 3:52–4:06 |
+| 13 | Result 5: cost (at batch 4096, MMD 283 ms vs SIGReg (256 slices) 22 / VISReg (512) 8.6 ms); SIGReg with 4096 slices costs ~500 ms, but every loss is small next to the network in training (46 vs 45 ms/step) | 4:06–4:20 |
+| 14 | Limitations: d=256 collapse, tie at d=64, hybrid gave no gain | 4:20–4:35 |
+| 15 | Takeaways | 4:35–4:51 |
+| 16 | References | 4:51–4:54 |
 
 > The video must start with the title slide (project title, team name, members). It is rejected if longer than 5:10.
 
@@ -66,6 +67,24 @@ Best weight (PSNR ≥ 22.92): VAE 95.0 (23.78 dB) / MMD 92.2 / SIGReg (K = 4096)
 
 **d = 256**: VAE 108–114 vs SIGReg 133, CWAE 123 → the sketched losses lose (42/256 directions squashed).
 
+**Linear probe (slide 12)**: logistic regression on frozen encoder outputs (VAE: posterior mean), standardized,
+trained on the 45k CIFAR-10 train split, accuracy on the 10k test set (chance 10%). Mean of 3 seeds.
+
+| | d = 64 (same PSNR ≈ 20.8 dB) | d = 128 (same PSNR ≈ 22.9 dB) |
+|---|---|---|
+| VAE, default β=1 | 40.2 (21.4 dB) | 42.4 (23.7 dB) |
+| VAE, same PSNR | 38.2 (β=17.4) | 40.8 (β=7.12) |
+| SIGReg | 43.4 (λ=1960) | 45.4 (4096 slices, interpolated) |
+| VISReg | 42.7 (λ=2050) | 46.2 (λ=600) |
+| InfoVAE (MMD) | 43.9 | 45.0 (interpolated) |
+| plain AE | 41.6 | 41.4 |
+
+kNN (k=20) shows the same order at d=64 (VAE 33.2, SIGReg 47.1, VISReg 51.4) and for VISReg at d=128 (54.6 vs VAE 25.1).
+SIGReg at d=128 is weaker on kNN (37.1 interpolated). Within each family, stronger prior weight raises probe accuracy for
+the sketched losses and MMD but lowers it for the VAE. All groups: `presentation/data/probe_cifar.csv`.
+2-D PCA of CIFAR latents shows no class structure for any method (top-2 PCs hold 4–10% of the variance), so it is not
+in the deck. MNIST (d=16) PCA and probe follow after the M16 round.
+
 **Honesty notes**
 - At d=64, the default VAE (β=1) has better PSNR and the same FID. The sketched advantage there is the *prior match* (10×), not FID.
   Slide 11 shows this point on purpose (β = 1, lower left), and slide 13 says it out loud. Keep both.
@@ -89,6 +108,7 @@ presentation/
   src/make_anim.py            sketch_anim.gif (projection → match to Gaussian animation)
   src/make_frontier.py        frontier_talk.png (slide 11, reads data/frontier_points.csv)
   src/viz_export.py           exports npz from trained checkpoints on the cluster node
+  src/probe.py, run_probe.sh  linear probe + kNN + PCA of latents, run on a cluster node under vnice
   data/                       prior samples, reconstructions, latent covariance spectra/projections (npz);
                               frontier_points.csv = CIFAR seed means (PSNR, prior FID, Gaussian-fit KL) per method and weight
   figs/                       generated figures
