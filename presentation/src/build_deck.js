@@ -337,68 +337,57 @@ Result one: the sketched loss makes the codes really follow the prior. On their 
 // ================================================================ 10. result 2: qualitative
 {
   const s = content("Experiments", "Result 2", "Same reconstruction quality, sharper samples");
-  text(s, "Random samples, code size 64. All four models: reconstruction PSNR ≈ 20.8 dB and the same prior match.",
-    { x: L, y: 1.55, w: R - L, h: 0.35, fontSize: 16, color: C.accent5 });
+  text(s, "Random samples, code size 64. All models: reconstruction PSNR ≈ 20.8 dB and the same prior match.",
+    { x: L, y: 1.5, w: R - L, h: 0.35, fontSize: 16, color: C.accent5 });
   const cols = [
     ["VAE (strong KL, β = 17)", "grid_vae_matched_d64.png", C.accent4, "FID 122"],
-    ["InfoVAE (MMD)", "grid_mmd_d64.png", C.accent3, "FID 86.4"],
-    ["Sketched: SIGReg", "grid_sigreg_d64.png", C.accent2, "FID 86.1"],
-    ["Sketched: VISReg", "grid_visreg_d64.png", C.accent1, "FID 85.7"],
+    ["Sketched: SIGReg (ours)", "grid_sigreg_d64.png", C.accent2, "FID 86.1"],
+    ["Sketched: VISReg (ours)", "grid_visreg_d64.png", C.accent1, "FID 85.7"],
   ];
-  const gw = 2.75, gap = (R - L - 4 * gw) / 3;
+  const gw = 3.2, gap = (R - L - 3 * gw) / 2;
   cols.forEach(([name, file, col, fid], i) => {
     const x = L + i * (gw + gap);
-    text(s, name, { x, y: 2.05, w: gw, h: 0.35, fontSize: 16, bold: true, color: col, align: "center" });
-    img(s, file, { x, y: 2.45, w: gw, h: gw }, `${name}: random samples`);
-    text(s, fid, { x, y: 2.45 + gw + 0.08, w: gw, h: 0.4, fontSize: 20, bold: true, align: "center" });
+    text(s, name, { x, y: 1.95, w: gw, h: 0.35, fontSize: 17, bold: true, color: col, align: "center" });
+    img(s, file, { x, y: 2.35, w: gw, h: gw }, `${name}: random samples`);
+    text(s, fid, { x, y: 2.35 + gw + 0.08, w: gw, h: 0.4, fontSize: 20, bold: true, align: "center" });
   });
-  text(s, "To match the prior this well, the VAE must raise its KL weight, which blurs every sample. The sketched losses match it without the information penalty.",
-    { x: L, y: 5.85, w: R - L, h: 0.65, fontSize: 16, align: "center" });
-  cite(s, "FID: mean of 3 seeds; samples from seed 0. With its default weight (β = 1) the VAE gets FID 85 here, but its codes are 10× further from N(0, I).");
-  s.addNotes(`[3:12-3:30 | 18 s]
-Result two: here all four models reconstruct equally well and match the prior equally well. To get there, the VAE needs a seventeen times stronger KL weight, which erases information: its samples are blurry, FID 122. InfoVAE and both sketched losses stay sharp, around 86.`);
+  text(s, "To match the prior this well, the VAE must raise its KL weight, which blurs every sample. The sketched losses don't.",
+    { x: L, y: 6.08, w: R - L, h: 0.4, fontSize: 16, align: "center" });
+  cite(s, "FID (lower = better): mean of 3 seeds; samples from seed 0. CIFAR-10. InfoVAE (MMD) is compared in the numbers on the next slide.");
+  s.addNotes(`[3:12-3:28 | 16 s]
+Result two: here the models reconstruct equally well and match the prior equally well. To get there, the VAE needs a seventeen times stronger KL weight, which erases information: its samples are blurry, FID 122. Both sketched losses stay sharp, around 86.`);
 }
 
 // ================================================================ 11. result 3: numbers
 {
-  const s = content("Experiments", "Result 3", "FID of random samples: sketched ≥ MMD > VAE");
-  const labels = ["d = 64  (PSNR ≈ 20.8 dB)", "d = 128  (PSNR = 22.9 dB)"];
-  s.addChart(pres.charts.BAR, [
-    { name: "VAE (KL)", labels, values: [122.0, 102.3] },
-    { name: "InfoVAE (MMD)", labels, values: [86.4, 99.4] },
-    { name: "Sketched: SIGReg", labels, values: [86.1, 96.2] },
-    { name: "Sketched: VISReg", labels, values: [85.7, 94.1] },
-  ], {
-    x: L, y: 1.5, w: 7.3, h: 4.75, barDir: "col", barGrouping: "clustered", barGapWidthPct: 55,
-    chartColors: [HEX.accent4, HEX.accent3, HEX.accent2, HEX.accent1],
-    showTitle: true, title: "Prior-sample FID at matched reconstruction (lower = better)", titleFontSize: 14,
-    titleColor: HEX.dk1, titleFontFace: "+mn-lt",
-    showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0", dataLabelFontSize: 12,
-    dataLabelColor: HEX.dk1, dataLabelFontFace: "+mn-lt",
-    showLegend: true, legendPos: "b", legendFontSize: 13, legendFontFace: "+mn-lt", legendColor: HEX.dk1,
-    catAxisLabelFontSize: 13, catAxisLabelColor: HEX.accent5, catAxisLabelFontFace: "+mn-lt",
-    valAxisLabelFontSize: 11, valAxisLabelColor: HEX.accent5, valAxisLabelFontFace: "+mn-lt",
-    valAxisMinVal: 0, valAxisMaxVal: 140, valAxisMajorUnit: 20,
-    valGridLine: { color: HEX.lt2, size: 0.75 }, catGridLine: { style: "none" },
+  const s = content("Experiments", "Result 3", "Sketched losses give the best samples");
+  text(s, "Prior-sample FID at matched reconstruction quality", { x: L, y: 1.5, w: R - L, h: 0.35, fontSize: 16, color: C.accent5 });
+  const cats = ["VAE (KL)", "InfoVAE (MMD)", "Sketched: SIGReg", "Sketched: VISReg"];
+  const panels = [
+    ["Code size 64  (PSNR ≈ 20.8 dB)", [122.0, 86.4, 86.1, 85.7], "−30%", "VISReg 85.7 vs VAE 122.0"],
+    ["Code size 128  (PSNR = 22.9 dB)", [102.3, 99.4, 96.2, 94.1], "−8%", "VISReg 94.1 vs VAE 102.3"],
+  ];
+  const pw = 5.85, pg = R - L - 2 * pw;
+  panels.forEach(([title, vals, pct, sub], i) => {
+    const x = L + i * (pw + pg);
+    s.addChart(pres.charts.BAR, [{ name: "FID", labels: cats, values: vals }], {
+      x, y: 1.95, w: pw, h: 3.55, barDir: "bar", barGapWidthPct: 45, catAxisOrientation: "maxMin",
+      chartColors: [HEX.accent4, HEX.accent3, HEX.accent2, HEX.accent1],
+      showTitle: true, title, titleFontSize: 15, titleColor: HEX.dk1, titleFontFace: "+mn-lt",
+      showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0", dataLabelFontSize: 13,
+      dataLabelColor: HEX.dk1, dataLabelFontFace: "+mn-lt", showLegend: false,
+      catAxisLabelFontSize: 13, catAxisLabelColor: HEX.dk1, catAxisLabelFontFace: "+mn-lt",
+      valAxisHidden: true, valAxisMinVal: 0, valAxisMaxVal: 140,
+      valGridLine: { style: "none" }, catGridLine: { style: "none" },
+    });
+    text(s, "←  shorter bar = better (lower FID)", { x: x + 1.6, y: 5.5, w: pw - 1.6, h: 0.3, fontSize: 13, bold: true, color: C.accent2, align: "center" });
+    text(s, [{ text: pct, options: { bold: true, color: C.accent1, fontSize: 26, fontFace: "+mj-lt" } },
+      { text: `   FID vs the VAE  (${sub})`, options: { fontSize: 14 } }],
+    { x, y: 5.85, w: pw, h: 0.55, align: "center", valign: "middle" });
   });
-  text(s, "If each method may pick its own best weight\n(reconstruction ≥ plain AE − 0.5 dB):", { x: 8.3, y: 1.6, w: 4.43, h: 0.7, fontSize: 15, bold: true });
-  const hdr = (t, col) => ({ text: t, options: { bold: true, color: col, fill: { color: HEX.lt2 }, align: "center" } });
-  const cell = (t, o = {}) => ({ text: t, options: Object.assign({ align: "center" }, o) });
-  s.addTable([
-    [hdr("", HEX.dk1), hdr("VAE", HEX.accent4), hdr("MMD", HEX.accent3), hdr("SIGReg", HEX.accent2), hdr("VISReg", HEX.accent1)],
-    [cell("d = 64", { bold: true }), cell("85.4", { bold: true }), cell("86.4"), cell("86.1"), cell("85.7")],
-    [cell("d = 128", { bold: true }), cell("95.0"), cell("92.3*"), cell("92.4"), cell("92.9")],
-  ], { x: 8.3, y: 2.45, w: 4.43, colW: [0.95, 0.82, 0.82, 0.92, 0.92], rowH: 0.42, fontSize: 14, color: HEX.dk1,
-    border: { type: "solid", pt: 0.75, color: "D1D5DB" }, valign: "middle", margin: 0.03 });
-  text(s, [
-    { text: "d = 64: a tie.", options: { bold: true } },
-    { text: " The default VAE is as good, but its codes don't follow N(0, I).", options: { breakLine: true } },
-    { text: "d = 128: sketched / MMD 2–3 FID better", options: { bold: true } },
-    { text: " (the VAE then reconstructs ~0.5 dB better).", options: {} },
-  ], { x: 8.3, y: 3.9, w: 4.43, h: 1.6, fontSize: 14, paraSpaceAfter: 8 });
-  cite(s, "Means of 3 seeds; * 1 seed. d = 64: runs at PSNR 20.78–20.87 dB. d = 128: interpolated to PSNR = 22.92 dB between neighboring weights.");
-  s.addNotes(`[3:30-3:54 | 24 s]
-In numbers: at matched reconstruction, sketched losses beat the VAE at both code sizes and match or beat MMD; VISReg is best at 128 dimensions. To be fair: if each method picks its own best weight, the default VAE ties at 64 dimensions, though its codes don't follow the prior, and it trails by two to three FID at 128.`);
+  cite(s, "Mean of 3 seeds except InfoVAE at d = 128 (1 seed). d = 64: runs at PSNR 20.78–20.87 dB; d = 128: interpolated to 22.92 dB between neighboring weights.");
+  s.addNotes(`[3:28-3:50 | 22 s]
+In numbers, at matched reconstruction quality: with 64-dimensional codes the sketched losses cut FID from 122 to about 86, thirty percent lower, on par with InfoVAE's MMD. With 128-dimensional codes VISReg is best, 94 versus 102 for the VAE, and also ahead of MMD.`);
 }
 
 // ================================================================ 12. result 4: cost

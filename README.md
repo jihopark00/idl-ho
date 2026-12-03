@@ -31,8 +31,8 @@ The narration script and timing for each slide are in the **speaker notes** (Eng
 | 7 | Our approach: animation (sketch_anim.gif) + 3 steps + loss | 2:00–2:38 |
 | 8 | Setup: CIFAR-10, conv AE, d=64/128, matched-reconstruction protocol | 2:38–2:58 |
 | 9 | Result 1: prior mismatch (Gaussian-fit KL) 10× smaller | 2:58–3:12 |
-| 10 | Result 2: samples at equal reconstruction (VAE β=17 blurry, FID 122 vs ~86) | 3:12–3:30 |
-| 11 | Result 3: FID bar chart + best-weight table (honest caveats) | 3:30–3:54 |
+| 10 | Result 2: samples at equal reconstruction, VAE vs sketched only (VAE β=17 blurry, FID 122 vs ~86) | 3:12–3:28 |
+| 11 | Result 3: horizontal FID bars per code size (lower = better), −30% / −8% vs VAE; no AE, no best-weight table | 3:28–3:50 |
 | 12 | Result 4: cost (at batch 4096, MMD 283 ms vs SIGReg 22 / VISReg 8.6 ms) | 3:54–4:06 |
 | 13 | Limitations: d=256 collapse, tie at d=64, hybrid gave no gain | 4:06–4:26 |
 | 14 | Takeaways | 4:26–4:42 |
