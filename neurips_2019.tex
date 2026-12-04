@@ -18,12 +18,11 @@
 \makeatother
 
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\tbd}{\textcolor{red}{TBD}}
 \newcommand{\E}{\mathbb{E}}
 \newcommand{\KL}{D_{\mathrm{KL}}}
 \newcommand{\N}{\mathcal{N}}
 
-% Working title; alternatives:
-%   "Variational Autoencoders Done Right? Sketched Aggregate-Posterior Matching for Generative Latent Spaces"
 \title{Variational Autoencoder Done Right?}
 \author{Taehyeon An \quad Sangwon Bae \quad Sanghyun Ahn \quad Jiho Park \\
 Carnegie Mellon University}
@@ -33,150 +32,157 @@ Carnegie Mellon University}
 
 \vspace{-10pt}
 \begin{abstract}
-The per-sample KL term of a variational autoencoder penalizes two things at once: the information $I(X;Z)$ that a code
-carries about its input, and the mismatch between the aggregate posterior and the prior.
-Self-supervised learning now regularizes embeddings toward an isotropic Gaussian with sketched normality tests such as SIGReg.
-This suggests an autoencoder that keeps only the prior-matching part. We study such tests as prior-matching losses for a
-deterministic autoencoder. SIGReg is a sliced Gaussian-kernel MMD whose infinite-slice limit is CWAE, and sliced tests
-barely detect a missing rank when the batch size is close to the latent dimension.
-On CIFAR-10, when 0.5\,dB of reconstruction is traded for prior matching, SIGReg, CWAE and VISReg generate prior samples at
-FID 86--87, against 125 for a $\sigma$-VAE. A VAE can only give up PSNR by blurring (reconstruction FID 118 against 75), and every
-random-encoder variant we tried shares its curve. At $d=64$ the standard $\sigma$-VAE ($\beta=1$) is not beaten, however: after 100 epochs it
-reaches the same prior FID (85) at a higher PSNR. At matched PSNR the sketched regularizers are indistinguishable from each other. None beats an unregularized autoencoder with an
-ex-post GMM or latent flow (FID 79 and 77.5), and none makes the codes easier for a flow model.
-As the latent dimension grows, sliced regularizers lose rank (SIGReg: $0.30d$ at $d=256$), because a sliced statistic
-sees a rank defect only through an $O(1/d)$ gap that a larger batch does not enlarge. The Gaussian-fit KL keeps full rank. At
-$d=128$ it beats the $\sigma$-VAE at every operating point (prior FID 86 against 95--98 at 100 epochs) and gives the best samples of
-our study. With a ViT autoencoder, results vary too much across seeds to rank the VAE against aggregate matching.
+A VAE's KL term is meant to make the aggregate posterior match the prior, so that samples from the prior decode well. It is,
+however, a per-sample penalty. Averaged over the data it adds the mutual information $I(X;Z)$ to the aggregate mismatch, and for
+Gaussian encoders it sees the aggregate only through its second moment $\E\|z\|^2$. InfoVAE matches the aggregate directly with a
+kernel MMD, which costs $O(B^2)$ in the batch size and depends on the kernel. We use SIGReg, a sketched normality test from
+self-supervised learning whose cost is linear in $B$, as the aggregate term of an InfoVAE-style autoencoder. SIGReg is a sliced
+Gaussian-kernel MMD whose infinite-slice limit is CWAE, and its default 256 slices are too few at latent dimension $d=128$: the
+codes lose rank as the weight grows. With $32d$ slices, on CIFAR-10 at $d=128$ and at reconstruction matched 0.5\,dB below an
+autoencoder, its prior samples reach FID 93.0, against 102.3 for a $\sigma$-VAE, 99.1 for an IMQ-kernel MMD and 128 for a
+Gaussian-kernel MMD. Its prior FID moves by at most 1.1 over a 20-fold range of weights, and a linear probe on its codes is 4.6
+points more accurate than on the VAE's. Adding the KL term back (InfoVAE with $\alpha=0$) gives no further gain. At $d=64$ all
+methods tie (FID 85--87), including the standard $\beta=1$ VAE. At $d=256$ every first-order loss, CWAE included, is worse than
+the VAE, while a second-order Gaussian-fit term is not. An unregularized autoencoder with an ex-post density model remains a
+strong baseline.
 \end{abstract}
 
 %=====================================================================
 \section{Introduction}
 %=====================================================================
-Latent generative models first compress images with an autoencoder and then model the codes \cite{rombach2022high}.
-The autoencoder is usually a VAE \cite{kingma2014auto,rezende2014stochastic} with a small KL weight.
-Its KL term couples two goals that a latent space for generation does not need to share.
-Averaged over the data, the per-sample KL equals the mutual information between images and codes plus the KL from the
-aggregate posterior to the prior (Eq.~\eqref{eq:surgery}). The second term makes prior samples decodable.
-The first only removes information, and a VAE pays for prior matching with reconstruction.
+Latent generative models first compress images with an autoencoder and then model the codes \cite{rombach2022high}. The
+autoencoder is usually a VAE \cite{kingma2014auto,rezende2014stochastic}. What a VAE wants from its KL term is that the
+\emph{aggregate} posterior $q_\phi(z)=\E_x q_\phi(z\mid x)$ matches the prior $\N(0,I)$, so that prior samples land where the
+decoder was trained. The KL term does not measure that. It is applied to each sample's posterior, and averaged over the data it
+equals the mutual information $I(X;Z)$ plus the aggregate mismatch (Eq.~\eqref{eq:surgery}) \cite{hoffman2016elbo}. For Gaussian
+encoders an exact identity (Eq.~\eqref{eq:kl_identity}) shows two more things. The per-sample KL sees the shape of $q_\phi(z)$ only
+through the scalar $\E\|z\|^2$, and most of its value is the cost of shrinking each posterior's variance. A VAE that is pushed
+toward the prior therefore buys prior matching with noise in the codes, and its decoder blurs.
 
-Aggregate-posterior matching drops the information term \cite{makhzani2016adversarial,tolstikhin2018wasserstein,zhao2017infovae}.
-Self-supervised learning has recently produced a family of cheap, sketched normality tests for this purpose, led by SIGReg
-\cite{balestriero2025lejepa}. They project a batch of embeddings onto random directions and test each projection for univariate normality.
-In our midterm study, a ViT autoencoder with SIGReg on MNIST gave poor prior samples, and so did a VAE at the standard KL weight.
-This report asks four questions with a controlled protocol on CIFAR-10 that compares every method at matched reconstruction:
-(Q1) which sketched regularizer is a good prior-matching loss for an autoencoder;
-(Q2) whether aggregate matching improves the reconstruction--prior-matching frontier over the VAE;
-(Q3) whether the resulting codes are easier to generate from (prior, ex-post Gaussian and GMM, latent flow);
-(Q4) what limits these regularizers as the latent dimension grows.
+InfoVAE \cite{zhao2017infovae} adds a divergence between $q_\phi(z)$ and the prior, estimated on minibatches of codes, and can drop
+the per-sample KL altogether ($\alpha=1$ in Eq.~\eqref{eq:infovae}). Its MMD estimator costs $O(B^2d)$ and depends on the
+kernel. Self-supervised learning has recently produced cheaper aggregate tests: SIGReg \cite{balestriero2025lejepa} projects a
+batch of embeddings onto $K$ random directions and tests each projection for univariate normality, at cost linear in $B$. This
+report asks whether such a \emph{sketched} loss trains a better VAE-style autoencoder than the KL term or an MMD. We compare the
+three on CIFAR-10 with a protocol that matches reconstruction quality before comparing samples.
 
 \paragraph{Contributions.}
 \begin{itemize}
-\item \textbf{Theory (Sec.~\ref{sec:what_they_see}).} SIGReg's Epps--Pulley statistic is a sliced MMD with a unit Gaussian kernel, and its
-infinite-slice limit is CWAE. Sliced tests barely detect rank and spectrum defects at batch size $B\approx d$
-(effect size 3--10, against 58--1078 for a Gaussian-fit KL at $d=64$). Their population gap for a rank defect falls as $1/d$, whatever the batch size.
-\item \textbf{Q1 (Stage A).} At a weak weight all six sketched regularizers reach prior FID 104--107 at $\le0.15$\,dB reconstruction cost.
-They differ mainly in how fast quality degrades as the weight grows (CWAE slowest); with three seeds the gaps are 1--4 FID.
-\item \textbf{Q2 (Stage B).} At 0.5 and 1.5\,dB below the AE, aggregate matching beats the $\sigma$-VAE by 38 and 54--58 FID, because
-the VAE must blur to get there. At $d=64$ the standard $\sigma$-VAE ($\beta=1$) is level with the best aggregate regularizers (prior FID $85.4\pm0.4$ against
-85.3--86.1) at a higher PSNR. SIGReg, CWAE, VISReg and WAE-MMD are indistinguishable.
-\item \textbf{Q3 (Stage C).} An unregularized AE with an ex-post GMM or flow is still better (79/77.5). Regularized codes do not train a
-flow faster, and no sampler memorizes.
-\item \textbf{Q4 (Stages D, E).} At $d\ge128$ sliced regularizers lose rank (SIGReg at the Stage B weight: $0.60d$ and $0.30d$), and a
-4$\times$ larger batch barely helps ($0.30d\to0.37d$). The Gaussian-fit KL (SACReg) keeps $0.97d$ and becomes the best regularizer.
-At $d=128$ and 100 epochs its prior FID is $86.0\pm1.2$, against $98.3\pm0.7$ for the $\beta=1$ $\sigma$-VAE and 92--96 for the sliced
-losses at matched PSNR.
-\item \textbf{Architecture (Appendix~\ref{sec:vit_cifar}).} With a ViT autoencoder on CIFAR-10 at 40 epochs the sliced regularizers no longer beat the
-$\beta=1$ VAE (prior FID $150\pm26$ for SIGReg, $129\pm11$ for the VAE over three seeds), but the seed spread is too large to rank them.
-At 100 epochs the ViT does not overfit and passes the convolutional model in validation PSNR (21.8--22.1 against 21.2\,dB).
+\item \textbf{Analysis (Sec.~\ref{sec:method}).} We write the per-sample KL as $\tfrac12(\E\|z\|^2-d)$ minus a posterior-entropy
+term that makes up 93--95\% of a $\beta=1$ $\sigma$-VAE's KL at $d\le128$. SIGReg's Epps--Pulley statistic is a sliced MMD
+with a unit Gaussian kernel, and its infinite-slice limit is CWAE. All first-order tests, sliced or not, detect a missing rank
+weakly, and the effect shrinks with $d$.
+\item \textbf{Sketch size (Sec.~\ref{sec:slices}).} At $d=128$ SIGReg's loss of rank is mostly a sketch-size effect. Going from 16 to 4096
+slices raises the effective rank from $0.36d$ to $0.94d$ and lowers prior FID from 120 to 93.5, close to the $K\to\infty$ limit
+(CWAE, 92.3). We use $K=32d$.
+\item \textbf{KL vs.\ MMD vs.\ SIGReg (Sec.~\ref{sec:main}).} At $d=128$ and matched PSNR, SIGReg with $32d$ slices beats the
+$\sigma$-VAE by 9.3 FID and an IMQ-kernel MMD by 6.1. A Gaussian-kernel MMD loses rank ($0.51d$) and is 35 FID behind. The VAE's
+best point (95.0) needs higher PSNR and is still 2.6 behind SIGReg's best point (92.4). At $d=64$ the methods are tied.
+\item \textbf{KL hybrids and noise (Sec.~\ref{sec:hybrid}).} Keeping the KL term ($\alpha=0$) repairs the rank loss of a weak
+aggregate term (MMD or 256-slice SIGReg reach 92.2--93.9 at $d=128$) but brings back the VAE's noise: at larger weights
+reconstruction collapses, and at $d=64$ the hybrids are 10 FID worse at matched PSNR.
+\item \textbf{Latent quality (Sec.~\ref{sec:latent}).} Aggregate-matched codes are as easy for a latent flow as an autoencoder's
+(75.3 against 74.9) and better than the VAE's at matched PSNR (93.8). A linear probe on them is 4--5 points more accurate. No
+regularizer beats an unregularized autoencoder with an ex-post GMM or flow.
+\item \textbf{Limits (Sec.~\ref{sec:larger_d}).} At $d=256$ more slices help (prior FID 133.5$\to$129.4) but every first-order loss,
+including CWAE (123.6) and an unsliced MMD (129.4), stays behind the VAE (116.8). A second-order Gaussian-fit term keeps full rank
+and reaches 107.9; we report it as a reference, not as our method.
 \end{itemize}
 
 %=====================================================================
 \section{Background and Related Work}
 %=====================================================================
 \paragraph{ELBO surgery.}
-For an encoder $q_\phi(z\mid x)$ and the aggregate posterior
-$q_\phi(z)=\int p_{\mathrm{data}}(x)\,q_\phi(z\mid x)\,dx$,
+For an encoder $q_\phi(z\mid x)$ and the aggregate posterior $q_\phi(z)=\int p_{\mathrm{data}}(x)\,q_\phi(z\mid x)\,dx$,
 \begin{equation}
 \E_{p_{\mathrm{data}}(x)}\!\left[\KL\!\left(q_\phi(z\mid x)\,\|\,p(z)\right)\right]
 = \underbrace{I_{q_\phi}(X;Z)}_{\text{information}}
-+ \underbrace{\KL\!\left(q_\phi(z)\,\|\,p(z)\right)}_{\text{prior matching}}
++ \underbrace{\KL\!\left(q_\phi(z)\,\|\,p(z)\right)}_{\text{aggregate mismatch}}
 \label{eq:surgery}
 \end{equation}
-\cite{hoffman2016elbo,zhao2017infovae}.
-Let $g=\N(\hat\mu,\hat\Sigma)$ be the Gaussian with the first two moments of $q_\phi(z)$. Because $\log g$ and
-$\log p$ are quadratic and $q_\phi$ and $g$ share those moments, the prior-matching term splits further:
+\cite{hoffman2016elbo,zhao2017infovae}. Let $g=\N(\hat\mu,\hat\Sigma)$ be the Gaussian with the first two moments of $q_\phi(z)$.
+Because $\log g$ and $\log p$ are quadratic, the aggregate term splits into a second-order part and a shape part,
 \begin{equation}
 \KL\!\left(q_\phi(z)\,\|\,p(z)\right)
 = \underbrace{\KL\!\left(g\,\|\,p\right)}_{\text{second-order mismatch}}
 + \underbrace{\KL\!\left(q_\phi(z)\,\|\,g\right)}_{\text{negentropy } J(q_\phi)}.
 \label{eq:three_way}
 \end{equation}
-Per-sample KL penalizes all three terms of Eqs.~\eqref{eq:surgery}--\eqref{eq:three_way}; aggregate regularizers drop $I(X;Z)$
-and differ in how well they see the other two (Sec.~\ref{sec:what_they_see}).
-Raising the KL weight ($\beta$-VAE \cite{higgins2017beta}) moves a VAE along a rate--distortion curve \cite{alemi2018fixing}.
-A larger weight lowers the rate $I(X;Z)$ as much as it improves prior matching, so prior-sample quality is bought with reconstruction.
-VAE samples are also known to suffer from a mismatch between the aggregate posterior and the prior \cite{dai2019diagnosing}.
+Raising the KL weight ($\beta$-VAE \cite{higgins2017beta}) moves a VAE along a rate--distortion curve \cite{alemi2018fixing}:
+prior matching is bought by lowering the rate. VAE samples are also known to suffer from a mismatch between the aggregate
+posterior and the prior \cite{dai2019diagnosing}.
 
 \paragraph{Aggregate-posterior matching.}
-Adversarial autoencoders \cite{makhzani2016adversarial}, WAE \cite{tolstikhin2018wasserstein} and InfoVAE \cite{zhao2017infovae}
-penalize only the second term of Eq.~\eqref{eq:surgery}, with an adversary or a kernel MMD on minibatches of codes.
-With a deterministic encoder, the code distribution cannot fill a full-rank Gaussian when $d$ exceeds the data's
-intrinsic dimension. Random encoders with a log-variance penalty were proposed for this case \cite{rubenstein2018latent}.
-A different route keeps a plain (regularized) autoencoder and fits a density to its codes after training
-\cite{ghosh2020variational}. We treat that ex-post route as a baseline for every regularizer.
+InfoVAE \cite{zhao2017infovae} trains with
+\begin{equation}
+\E_x\E_{q_\phi(z|x)}[\log p_\theta(x\mid z)] - (1-\alpha)\,\E_x\KL\!\left(q_\phi(z\mid x)\,\|\,p(z)\right)
+-(\alpha+\lambda-1)\,D\!\left(q_\phi(z)\,\|\,p(z)\right),
+\label{eq:infovae}
+\end{equation}
+with $D$ an MMD in most of its experiments. It recommends $\alpha=0$ (keep the KL) for simple decoders and $\alpha=1$ (drop it)
+for expressive ones, and uses $\lambda=500$--$1000$; the paper does not state its kernel. WAE \cite{tolstikhin2018wasserstein}
+and adversarial autoencoders \cite{makhzani2016adversarial} are the $\alpha=1$ case with a deterministic encoder, using an
+inverse multiquadric (IMQ) MMD or an adversary. With a deterministic encoder the codes cannot fill a full-rank Gaussian when $d$
+exceeds the data's intrinsic dimension; random encoders with a log-variance penalty were proposed for this case
+\cite{rubenstein2018latent}. A different route keeps a plain autoencoder and fits a density to its codes after training
+\cite{ghosh2020variational}. We treat that ex-post route as a baseline for every method.
 
 \paragraph{Sliced and sketched distribution matching.}
-Sliced-Wasserstein autoencoders \cite{kolouri2019swae} compare one-dimensional projections of codes and prior samples.
-CWAE \cite{tabor2018cramer} replaces the sampling of directions with the closed-form Cram\'er--Wold distance to $\N(0,I)$,
-and closed-form MMDs to a Gaussian are given in \cite{rustamov2019closed}.
-In self-supervised learning, LeJEPA's SIGReg \cite{balestriero2025lejepa} applies the Epps--Pulley test to random
-projections of embeddings to keep them isotropic Gaussian. VISReg \cite{wu2026visreg} adds explicit scale and centre
-terms and a quantile-matching shape term. SIGMA-VAE \cite{zabihi2026sigmavae} uses SIGReg inside a VAE.
-Other recent variants change the univariate statistic or the direction distribution; Section~\ref{sec:what_they_see} gives the common form.
+Sliced-Wasserstein autoencoders (SWAE) \cite{kolouri2019swae} compare one-dimensional projections of codes and prior samples.
+CWAE \cite{tabor2018cramer} replaces the random directions with the closed-form Cram\'er--Wold distance to $\N(0,I)$, which still
+needs all $B^2$ pairwise distances; closed-form MMDs to a Gaussian are given in \cite{rustamov2019closed}. In self-supervised
+learning, LeJEPA's SIGReg \cite{balestriero2025lejepa} applies the Epps--Pulley test to random projections of embeddings to keep
+them isotropic Gaussian. VISReg \cite{wu2026visreg} adds explicit scale and centre terms and a quantile-matching shape term.
+SIGMA-VAE \cite{zabihi2026sigmavae} uses SIGReg inside a VAE.
 
 \paragraph{Latent spaces for generation.}
-Latent diffusion \cite{rombach2022high,peebles2023scalable} and 1-D tokenizers \cite{yu2024titok} generate in an
-autoencoder's latent space, and a growing line of work asks what makes such latents easy to model. Proposed answers include
-suppressing high-frequency latent components \cite{skorokhodov2025improving}, equivariance \cite{kouzelis2025eqvae},
-alignment with pretrained features \cite{yao2025reconstruction,leng2025repae}, and masked or denoising objectives for the
-tokenizer \cite{chen2025maetok,yang2025latent}. Representation autoencoders even replace the VAE with a frozen
-pretrained encoder \cite{zheng2025diffusion}. We test one simple hypothesis from this space: that a Gaussianized latent is easier for a
-second-stage model.
+Latent diffusion \cite{rombach2022high,peebles2023scalable} and 1-D tokenizers \cite{yu2024titok} generate in an autoencoder's
+latent space, and a growing line of work asks what makes such latents easy to model: suppressing high-frequency components
+\cite{skorokhodov2025improving}, equivariance \cite{kouzelis2025eqvae}, alignment with pretrained features
+\cite{yao2025reconstruction,leng2025repae}, masked or denoising tokenizer objectives \cite{chen2025maetok,yang2025latent}, or a
+frozen pretrained encoder \cite{zheng2025diffusion}. We test whether a Gaussianized latent is easier for a second-stage model.
 
 %=====================================================================
 \section{Method}
+\label{sec:method}
 %=====================================================================
+\subsection{What the per-sample KL sees}
+For a Gaussian encoder $q_\phi(z\mid x)=\N(\mu_x,\Sigma_x)$ and $p=\N(0,I_d)$, using $\E_x[\|\mu_x\|^2+\mathrm{tr}\,\Sigma_x]=\E_{q_\phi}\|z\|^2$,
+\begin{equation}
+\E_x\KL\!\left(q_\phi(z\mid x)\,\|\,\N(0,I)\right)
+=\underbrace{\tfrac12\left(\E_{q_\phi}\|z\|^2-d\right)}_{\text{aggregate second moment}}
+\;\underbrace{-\;\tfrac12\,\E_x\log\det\Sigma_x}_{\text{posterior entropy}}.
+\label{eq:kl_identity}
+\end{equation}
+The only statistic of the aggregate that the KL sees is the scalar $\E\|z\|^2$. It cannot tell a full-rank isotropic aggregate
+from a rank-deficient or anisotropic one with the same second moment. The rest is a per-sample term that rewards large posterior
+variance. For the $\beta=1$ $\sigma$-VAE of Section~\ref{sec:main}, the KL is 195, 348 and 538 nats per image at $d=64$, 128 and 256,
+and the entropy term is at least 185, 324 and 389 of that (95, 93 and 72\%; a Jensen lower bound). Equation~\eqref{eq:surgery} reads the
+same quantity as information plus aggregate mismatch. On a finite training set $I(X;Z)\le\log N=10.7$ nats, so that reading is
+useful at the population level, not as an accounting of these 195--538 nats. Either way, to move $q_\phi(z)$ toward the prior a
+VAE must raise the posterior variance, which a decoder trained on the noisy codes averages into blur.
+
 \subsection{Objective}
-A deterministic encoder $E_\phi$ and decoder $D_\theta$ are trained with
+We follow Eq.~\eqref{eq:infovae} with a Gaussian decoder. With $\alpha=1$ the encoder is deterministic, $z_i=E_\phi(x_i)$, and
 \begin{equation}
 \mathcal{L}(\phi,\theta)=
 \E_{x}\!\left[\tfrac{1}{P}\left\|x-D_\theta(E_\phi(x))\right\|_2^2\right]
-+\lambda\,\mathcal{R}\!\left(\{E_\phi(x_i)\}_{i=1}^{B}\right),
++\tfrac{\lambda}{P}\,\mathcal{R}\!\left(\{z_i\}_{i=1}^{B}\right),
 \label{eq:objective}
 \end{equation}
-where $P$ is the number of pixels, $z_i=E_\phi(x_i)\in\mathbb{R}^{d}$, and $\mathcal{R}$ is a minibatch discrepancy between the
-aggregate latent distribution and $\N(0,I_d)$, computed on the $B=256$ codes of the training batch.
-Compared with Eq.~\eqref{eq:surgery}, $\mathcal{R}$ targets only the prior-matching term.
-A \emph{random-encoder} variant (RE-) predicts $(\mu,\log\sigma^2)$, applies $\mathcal{R}$ to $z=\mu+\sigma\epsilon$, and adds
-$\lambda_p\,\E\sum_j|\log\sigma_j^2|$ \cite{rubenstein2018latent}, so that some noise remains in the codes.
-
-\subsection{A unified view of sketched Gaussianity regularizers}
-Draw $M$ unit directions $a_m\sim \mathcal{A}$ and project $u_{im}=a_m^\top z_i$. Every regularizer we study is
-\begin{equation}
-\mathcal{R}(\{z_i\}) = \frac{1}{M}\sum_{m=1}^{M} T\!\left(\{u_{im}\}_{i=1}^{B}\right)
-\;+\; \mathcal{R}_{\mathrm{moment}}(\{z_i\}),
-\label{eq:unified}
-\end{equation}
-specified by (i) the univariate statistic $T$ (Epps--Pulley, sliced $W_2$ to Gaussian quantiles,
-Cram\'er--von Mises/Anderson--Darling, moments), (ii) the direction distribution $\mathcal{A}$
-(resampled, fixed, orthogonal, adversarial), (iii) optional explicit moment terms, and (iv) batch scaling.
-SIGReg uses the Epps--Pulley statistic with resampled directions; SWAE uses sliced $W_2$ against prior samples; VISReg adds explicit centre and scale terms to a quantile-matching statistic; CWAE is the infinite-direction limit (below). Outside this family, WAE-MMD uses an unsliced kernel MMD and SACReg the second-order term of Eq.~\eqref{eq:three_way}.
+where $P$ is the number of pixels and $\mathcal{R}$ is a minibatch discrepancy between the $B=256$ codes of the batch and
+$\N(0,I_d)$; $\lambda$ is therefore in units of the summed squared error. \textbf{Ours} uses $\mathcal{R}=$ SIGReg with $K=32d$ slices.
+With $\alpha=0$ (the \emph{KL hybrid}, prefix KL+) the encoder is Gaussian, $\mathcal{R}$ is applied to sampled codes
+$z=\mu+\sigma\epsilon$, and the KL enters with the weight of a $\sigma$-VAE \cite{rybkin2021simple}: the loss is
+$\mathrm{MSE}+\big(2\,\mathrm{sg}(\mathrm{MSE})\,\beta\,\mathrm{KL}+\lambda\mathcal{R}\big)/P$, whose gradient at $\lambda=0$ is that of
+$\tfrac12\log\mathrm{MSE}+\beta\,\mathrm{KL}/P$ rescaled by $2\,\mathrm{MSE}$ (we checked a cosine similarity of 1.0000), and which
+equals Eq.~\eqref{eq:objective} at $\beta=0$. We use $\beta=1$.
 
 \subsection{SIGReg is a sliced Gaussian-kernel MMD}
-SIGReg uses the Epps--Pulley statistic \cite{epps1983test} on each slice,
-$T_{\mathrm{EP}}(u)=\int_{\mathbb{R}}\left|\hat\varphi_u(t)-e^{-t^2/2}\right|^2 e^{-t^2/2}\,dt$,
-with $\hat\varphi_u(t)=\frac1B\sum_i e^{\mathrm{i}tu_i}$.
+Draw $K$ unit directions $a_k$ uniformly on the sphere and project $u_{ik}=a_k^\top z_i$. A sketched regularizer averages a univariate
+statistic over the slices, $\mathcal{R}=\frac1K\sum_k T(\{u_{ik}\}_i)$. SIGReg resamples the directions at every step and uses the
+Epps--Pulley statistic \cite{epps1983test},
+$T_{\mathrm{EP}}(u)=\int_{\mathbb{R}}\left|\hat\varphi_u(t)-e^{-t^2/2}\right|^2 e^{-t^2/2}\,dt$ with $\hat\varphi_u(t)=\frac1B\sum_i e^{\mathrm{i}tu_i}$.
 Because $\int e^{\mathrm{i}ts}e^{-t^2/2}dt=\sqrt{2\pi}\,e^{-s^2/2}$,
 \begin{equation}
 T_{\mathrm{EP}}(u)=\sqrt{2\pi}\,\mathrm{MMD}_k^2\!\left(\hat P_u,\N(0,1)\right)
@@ -184,113 +190,334 @@ T_{\mathrm{EP}}(u)=\sqrt{2\pi}\,\mathrm{MMD}_k^2\!\left(\hat P_u,\N(0,1)\right)
 -\frac{\sqrt2}{B}\sum_i e^{-\frac{u_i^2}{4}}+\frac{1}{\sqrt3}\Big],
 \label{eq:ep_mmd}
 \end{equation}
-an MMD with the unit-bandwidth Gaussian kernel \cite{gretton2012kernel}, whose prior terms are analytic.
-SIGReg evaluates it by quadrature over $t\in[0,3]$, costing $O(BMT)$ instead of $O(B^2M)$.
-(Numerically, the 17-point quadrature in our code matches Eq.~\eqref{eq:ep_mmd} to $10^{-5}$.)
+an MMD with the unit-bandwidth Gaussian kernel \cite{gretton2012kernel} whose prior terms are analytic. SIGReg evaluates it by a
+17-point quadrature over $t\in[0,3]$ (matching Eq.~\eqref{eq:ep_mmd} to $10^{-5}$), so a step costs $O(BK(d+T))$ with $T=17$: the
+projections plus the quadrature, linear in $B$. An MMD on the codes costs $O(B^2d)$.
 
 \paragraph{Infinitely many slices recover CWAE.}
 For $a$ uniform on the sphere, $(a^\top\Delta)^2/\|\Delta\|^2\sim\mathrm{Beta}(\tfrac12,\tfrac{d-1}{2})$, hence
-$\E_a\, e^{-(a^\top\Delta)^2/2}={}_1F_1(\tfrac12;\tfrac d2;-\tfrac{\|\Delta\|^2}{2})$:
-as $M\to\infty$, SIGReg becomes an MMD with the Cram\'er--Wold kernel of CWAE \cite{tabor2018cramer} at smoothing $\gamma=\tfrac12$,
-a kernel with IMQ-like polynomial tails. SIGReg is therefore a Monte-Carlo-sliced CWAE; we compare against CWAE directly.
-(A Monte-Carlo check with $2\times10^5$ directions matches the closed form to $5\times10^{-4}$ for $d\in\{16,64,256\}$.)
+$\E_a\, e^{-(a^\top\Delta)^2/2}={}_1F_1(\tfrac12;\tfrac d2;-\tfrac{\|\Delta\|^2}{2})$. As $K\to\infty$, SIGReg becomes an MMD with the
+Cram\'er--Wold kernel of CWAE \cite{tabor2018cramer} at smoothing $\gamma=\tfrac12$, a kernel with IMQ-like polynomial tails (a
+Monte-Carlo check with $2\times10^5$ directions matches the closed form to $5\times10^{-4}$ for $d\in\{16,64,256\}$). SIGReg is thus a
+Monte-Carlo-sliced CWAE that trades the $B^2$ pairwise distances for $K$ projections. The number of slices sets how well it
+approximates that limit.
 
-\subsection{What each regularizer sees}
+\subsection{What a test sees, and how many slices}
 \label{sec:what_they_see}
-Table~\ref{tab:power} measures how strongly each statistic responds to typical defects of a code distribution, as an
-effect size over the Gaussian null at the training batch size ($B=256$, $d=64$, 256 slices).
-\begin{table}[h]
+Table~\ref{tab:power} measures how strongly each statistic responds to a trace-preserving half-rank Gaussian, as an effect size
+over the Gaussian null at our batch size. All first-order statistics, sliced or not, respond weakly, and the response shrinks with
+$d$. A trace-matched rank deficiency only spreads the projected variances, by $O(d^{-1/2})$, so the population Epps--Pulley gap of a
+half-rank distribution is $\approx0.24/d$ at every $d$ from 32 to 256, and a larger batch shrinks the null but not this gap. The same
+tests respond strongly to a scale change or a mean shift (effect sizes 44 and 19 for SIGReg at $d=64$). VISReg's per-coordinate scale
+term sees an axis-aligned defect almost exactly but a rotated one only 2--3 times better than SIGReg. A Gaussian-fit KL (SACReg, the
+first term of Eq.~\eqref{eq:three_way}) sees rank exactly but is blind to shape.
+
+With a finite sketch the rank signal is also sampled: each step pushes the codes only along the $K$ drawn directions, and with
+$K\lesssim d$ the gradient of the regularizer is a noisy, low-rank estimate. We therefore treat $K$ as a hyperparameter that should
+grow with $d$, measure its effect at $d=128$ (Sec.~\ref{sec:slices}), and use $K=32d$ (2048, 4096 and 8192 slices at $d=64$, 128, 256).
+At $B=256$ this costs little: a training step takes 46\,ms with 4096 slices and 47\,ms with 256 (RTX~3090, $d=128$; the
+$\sigma$-VAE and the IMQ MMD take 45\,ms), because the network dominates. Asymptotically $K=32d$ gives $O(32Bd^2)$, which beats the
+$O(B^2d)$ of an MMD only for $B>32d$.
+
+\begin{table}[t]
 \centering
-\caption{Detection power: $(\E_{\mathrm{alt}}T-\E_{\mathrm{null}}T)/\mathrm{sd}_{\mathrm{null}}T$ over repeated batches
-($B=256$, $d=64$; trace-matched alternatives). Computed with \texttt{analysis/power\_check.py}.}
+\caption{Detection of a missing rank: $(\E_{\mathrm{alt}}T-\E_{\mathrm{null}}T)/\mathrm{sd}_{\mathrm{null}}T$ for a trace-preserving
+half-rank Gaussian against $\N(0,I_d)$, $B=256$, over repeated batches (sliced tests: 256 slices; VISReg: defect aligned with the
+axes / randomly rotated).}
 \label{tab:power}
 \small
-\begin{tabular}{lcccc}
+\begin{tabular}{lccccccc}
 \toprule
-Alternative & SIGReg (EP) & sliced $W_2$ & Gaussian-fit KL (SACReg) & radius QQ \\
+$d$ & MMD (IMQ) & MMD (Gauss.) & SIGReg & SWAE & CWAE & VISReg & Gaussian-fit KL \\
 \midrule
-rank 48 of 64 & 3.0 & 3.2 & \textbf{525} & 3.8 \\
-rank 32 of 64 & 9.7 & 9.5 & \textbf{1078} & 27.5 \\
-anisotropic spectrum (1.6/0.4) & 3.3 & 3.6 & \textbf{58} & 4.3 \\
-isotropic scale $\times1.2$ & 43.9 & 51.6 & 20.4 & \textbf{756} \\
-mean shift $\|m\|=1$ & \textbf{19.3} & 19.1 & 4.5 & 1.7 \\
-radial scale mixture ($\mathrm{Cov}=I$) & 4.9 & 8.0 & 8.5 & \textbf{716} \\
+64 & 4.9 & 5.6 & 9.7 & 4.3 & 12.8 & 869 / 20.3 & 905 \\
+128 & 4.5 & 3.5 & 4.1 & 2.3 & 11.8 & 964 / 12.1 & 1037 \\
+256 & 3.5 & 3.6 & 3.6 & 2.2 & 7.0 & 1333 / 7.9 & 303 \\
 \bottomrule
 \end{tabular}
 \end{table}
-Sliced tests see one-dimensional scale and shift, but at $B\approx d$ they barely see a missing rank or a wrong spectrum.
-Each random direction sees only a small fraction of the deficient subspace, and the finite-batch null is wide.
-The signal is weak even without sampling noise. A trace-matched rank deficiency only spreads the projected variances, by
-$O(d^{-1/2})$, so the population Epps--Pulley gap of a half-rank code distribution is $\approx0.24/d$ at every $d$ from 32 to 256.
-A larger batch shrinks the null but not this gap. The Gaussian-fit KL sees rank and spectrum exactly (its gap is $O(1)$ per
-dimension) but is blind to shape. The two families are complementary, which motivates SIGReg+SACReg.
-Two further properties matter for optimization. (a) The Epps--Pulley influence is bounded: the pull on a projected outlier is
-$\propto|u|e^{-u^2/4}$, and the scale gradient vanishes as $s\to0$ or $s\to\infty$ (Fig.~\ref{fig:gradient_profiles}).
-This explains why a collapsed latent receives little restoring force (Appendix~\ref{app:mnist}).
-(b) The official SIGReg multiplies the statistic by $B$; with a batch-mean reconstruction loss its effective weight then grows
-with $B$, so we use the mean form throughout.
 
 \subsection{Generating from the latent space}
-Every autoencoder is scored with the same four samplers, from cheapest to most flexible:
-(1) the prior itself, $z\sim\N(0,I)$;
-(2) an ex-post full-covariance Gaussian fitted to 10k training codes;
-(3) an ex-post 10-component full-covariance GMM \cite{ghosh2020variational};
-(4) a latent flow-matching model \cite{lipman2023flow,liu2023flow} with linear paths, trained on all training codes
-(a 4-layer, 1024-wide MLP with sinusoidal time features; batch 512, lr $10^{-3}$, Heun sampler with 64 steps).
-Sampler (1) measures prior matching directly. The gap between (1) and (2) is the second-order mismatch, and the gap between (2)
-and (3)--(4) is the remaining non-Gaussian structure that a second-stage model can still exploit.
-For Gaussian encoders the samplers are fitted on sampled codes $z=\mu+\sigma\epsilon$, which is what the decoder saw in training.
+Every autoencoder is scored with the same four samplers: (1) the prior, $z\sim\N(0,I)$; (2) an ex-post full-covariance Gaussian
+fitted to 10k training codes; (3) an ex-post 10-component full-covariance GMM \cite{ghosh2020variational}; and (4) a latent
+flow-matching model \cite{lipman2023flow,liu2023flow} with linear paths, trained for 50k steps on all per-dimension standardized
+training codes (a 4-layer, 1024-wide MLP with sinusoidal time features; batch 512, lr $10^{-3}$, Heun sampler with 64 steps).
+Sampler (1) measures prior matching. The gap between (1) and (2) is the second-order mismatch, and the gap between (2) and (3)--(4)
+is the non-Gaussian structure that a second-stage model can still use. For Gaussian encoders the samplers are fitted on sampled
+codes $z=\mu+\sigma\epsilon$, which is what the decoder saw in training.
 
 %=====================================================================
 \section{Experimental Setup}
 %=====================================================================
-\paragraph{Data.} CIFAR-10, split into 45k training, 5k validation (fixed random split) and the official 10k test images.
-All selection uses the validation set; the test set is used once for the final table. The only augmentation is a random horizontal flip.
-Pixels are in $[0,1]$ and the objective uses $P=3072$.
+\paragraph{Data and model.} CIFAR-10, split into 45k training, 5k validation (fixed random split) and the official 10k test images.
+All selection uses the validation set. The only augmentation is a random horizontal flip; pixels are in $[0,1]$ and $P=3072$.
+The autoencoder is the convolutional architecture of \cite{ghosh2020variational}: four stride-2 convolutions (128--1024 channels,
+batch norm, ReLU) and a linear map to $z\in\mathbb{R}^{d}$, mirrored by the decoder (26M parameters). A setup-validation stage on
+MNIST (Appendix~\ref{app:mnist}) selected it over the query-token ViT of our midterm report. The main comparison uses $d\in\{64,128\}$,
+above the intrinsic dimension of CIFAR-10 (MLE estimates 13--26 \cite{pope2021intrinsic}); $d=256$ is a stress test.
 
-\paragraph{Autoencoder.} The convolutional architecture of \cite{ghosh2020variational}: four stride-2 convolutions
-(128--1024 channels, batch norm, ReLU) and a linear map to $z\in\mathbb{R}^{d}$, mirrored by the decoder (26M parameters).
-A setup-validation stage on MNIST (Appendix) compared it with the query-token ViT of our midterm report and selected the
-convolutional model: at matched reconstruction it gave lower prior-sample FID, and the ViT spent its first $10^3$--$10^4$
-steps at a collapsed, mean-image solution. Unless stated otherwise $d=64$, above the intrinsic dimension of
-CIFAR-10 (MLE estimates 13--26 \cite{pope2021intrinsic}); Stage~D varies $d\in\{32,64,128,256\}$.
+\paragraph{Training.} AdamW (lr $10^{-3}$, weight decay $10^{-4}$), batch 256, one warm-up epoch then cosine decay, gradient
+clipping at 1, bf16 autocast with the losses in fp32, 100 epochs (17.5k steps), one RTX 3090 per run. A 40-epoch screening stage
+at $d=64$ is summarized in Section~\ref{sec:which} and Appendix~\ref{app:stageA}.
 
-\paragraph{Training.} Every method uses the same optimizer and schedule: AdamW (lr $10^{-3}$, weight decay $10^{-4}$),
-batch 256, one warm-up epoch followed by cosine decay, gradient clipping at 1, bf16 autocast with the losses in fp32,
-one RTX 3090 per run. Screening runs (Stages A and D) train for 40 epochs (7k steps); main runs (Stage B) for 100 epochs.
-Regularizer weights are in SSE units (Eq.~\eqref{eq:objective} multiplied by $P$), and the variants' weights are put on a
-common SIGReg-equivalent scale by matching their initial gradient norms.
+\paragraph{Methods.} AE ($\lambda=0$). \emph{KL:} $\sigma$-VAE \cite{rybkin2021simple} with KL weight $\beta$
+($\tfrac12\log\mathrm{MSE}+\beta\,\mathrm{KL}/P$). \emph{MMD (InfoVAE, $\alpha=1$):} a single Gaussian kernel
+$\exp(-\|a-b\|^2/2d)$, whose bandwidth is the median heuristic for $\N(0,I_d)$, and the multi-scale IMQ kernel of WAE
+\cite{tolstikhin2018wasserstein}; both are U-statistics against fresh prior samples. \emph{Ours:} SIGReg (Eq.~\eqref{eq:ep_mmd},
+directions resampled every step, $K=32d$, mean over the batch rather than the official $B$-scaled sum). \emph{KL hybrids} ($\alpha=0$):
+KL+Gaussian MMD, KL+IMQ MMD and KL+SIGReg (256 slices). \emph{Sketched ablations:} SIGReg with $K\in\{16,\dots,4096\}$, VISReg
+(scale + centre + sliced quantile shape, $K=4d$) \cite{wu2026visreg}, SWAE (sliced $W_2$ against prior samples, $K=4d$)
+\cite{kolouri2019swae} and CWAE (closed form, Silverman bandwidth) \cite{tabor2018cramer}. \emph{Second-order reference:} SACReg
+(the exact Gaussian-fit KL of the batch) and SIGReg+SACReg.
 
-\paragraph{Methods.} AE ($\lambda=0$); $\sigma$-VAE \cite{rybkin2021simple} with a KL weight $\beta$
-($\tfrac12\log\mathrm{MSE}+\beta\,\mathrm{KL}/P$); deterministic aggregate regularizers SIGReg (Epps--Pulley, 256 slices
-resampled every step), WAE-MMD (multi-scale IMQ) \cite{tolstikhin2018wasserstein}, CWAE (closed-form Cram\'er--Wold
-distance, Silverman bandwidth) \cite{tabor2018cramer}, SACReg (the exact Gaussian-fit KL of Eq.~\eqref{eq:three_way}),
-VISReg (scale + centre + sliced quantile shape) \cite{wu2026visreg}, and SIGReg+SACReg;
-and random-encoder versions (prefix RE-) that apply the same regularizer to $z=\mu+\sigma\epsilon$ with the
-log-variance penalty of \cite{rubenstein2018latent}.
+\paragraph{Evaluation.} Reconstruction: PSNR and rFID on the test set. Codes: Gaussian-fit KL per dimension (the second-order term
+of Eq.~\eqref{eq:three_way}) and effective rank (exponential of the entropy of the normalized covariance spectrum) of held-out codes.
+Generation: Inception FID of 10k samples against the 50k training images (our implementation gives 3.15 for the test set) for the
+four samplers. Linear probe: logistic regression on standardized frozen codes (posterior means for Gaussian encoders), trained on
+the 45k training images and tested on the 10k test images.
 
-\paragraph{Evaluation.} Reconstruction: PSNR and rFID on validation/test reconstructions.
-Prior matching on held-out codes: Gaussian-fit KL per dimension (the second-order term), radius QQ error against
-$\chi_d$ (a radial shape term), sliced $W_2$, effective rank, each with a same-size $\N(0,I)$ null reference.
-Generation: Inception FID (10k samples against the 50k training images; our implementation of the TF-Inception
-pool features gives 3.15 for the test set against the training set) and precision/recall \cite{kynkaanniemi2019improved}
-($k=3$) for four latent samplers: $\N(0,I)$; an ex-post full-covariance Gaussian; an ex-post 10-component GMM
-\cite{ghosh2020variational}; and a latent flow-matching model \cite{lipman2023flow,liu2023flow} (a 4-layer MLP, identical
-for every autoencoder, trained on per-dimension standardized training codes; Stage B also uses PCA-whitened and
-unnormalized codes and records FID against flow training steps).
-Prior holes: the fraction of samples farther from every training code than the 99th percentile of code
-nearest-neighbour distances. Memorization: median nearest-training-code distance of generated codes over that of held-out codes.
-
-\paragraph{Selection.} Each method's weight is swept on a log grid. Operating points are defined relative to the AE's
-validation PSNR, $T_{\mathrm{hi}}=\mathrm{AE}-0.5$\,dB and $T_{\mathrm{lo}}=\mathrm{AE}-1.5$\,dB, and metrics at a target
-PSNR are interpolated between the two bracketing weights. Variants are promoted from Stage A by their mean prior-sample
-FID at the two targets; SIGReg and CWAE are always kept.
+\paragraph{Matched reconstruction.} Prior-sample FID mostly tracks reconstruction error (on MNIST, $\log\mathrm{FID}$ against
+$\log\mathrm{MSE}$ has $r=-0.97$; Appendix~\ref{app:mnist}), so we compare at a fixed PSNR. Each method's weight is swept on a log
+grid; the target is $T_{\mathrm{hi}}=\mathrm{AE}-0.5$\,dB of validation PSNR (20.69, 22.92 and 25.77\,dB at $d=64$, 128, 256), and
+metrics at the target are interpolated between the two bracketing weights. We also report each method's best prior FID at any
+PSNR $\ge T_{\mathrm{hi}}$. Headline points use three seeds (two at $d=256$); at $d\le128$ the seed s.d.\ of prior FID at the bracketing weights of
+the KL, MMD and SIGReg runs is at most 1.8.
 
 %=====================================================================
 \section{Results}
 %=====================================================================
-\subsection{Which sketched regularizer? (Stage A)}
-Figure~\ref{fig:stageA} and Table~\ref{tab:stageA} summarize 55 screening runs ($d=64$, 40 epochs, one seed).
+\subsection{KL vs.\ MMD vs.\ SIGReg}
+\label{sec:main}
+Table~\ref{tab:main} and Figure~\ref{fig:main} compare the three objectives at $d=128$.
+\begin{itemize}
+\item \textbf{At matched reconstruction, SIGReg beats the KL and the MMDs.} At $T_{\mathrm{hi}}$ its prior samples score 93.0,
+against 102.3 for the $\sigma$-VAE, 99.1 for the IMQ MMD and 128.1 for the Gaussian MMD. Its codes keep effective rank $0.94d$ and a
+Gaussian-fit KL of 0.035 per dimension, and samples from a latent flow are as good as from the AE's codes (75.3 against 74.9).
+\item \textbf{The VAE pays in blur.} To lose 0.5\,dB the $\sigma$-VAE raises $\beta$ to $\approx7$. Its reconstructions then score rFID
+74.9, against 52.7 for SIGReg and 53.7 for the IMQ MMD at the same PSNR, and its flow samples 93.8. Its prior is matched well in second
+order (Gaussian-fit KL 0.018), and its prior samples are only 5 FID worse than a fitted Gaussian's: the blur, not the prior, limits
+them. This is Eq.~\eqref{eq:kl_identity} at work: the KL moves $q_\phi(z)$ toward the prior by adding noise.
+\item \textbf{The VAE's best point does not close the gap.} At $\beta=1$ and 2.5 the $\sigma$-VAE generalizes better than the AE
+(23.7--23.8\,dB validation PSNR, against 23.4) and reaches prior FID $98.3\pm0.7$ and $95.0\pm1.2$. Its aggregate drifts from the
+prior (Gaussian-fit KL 0.070 at $\beta=1$, rank $0.86d$). SIGReg's best point is $92.4\pm0.7$ at 23.15\,dB, and on the VAE's frontier
+the same 23.3\,dB costs about 99.
+\item \textbf{The kernel matters for MMD.} The single Gaussian kernel at the median bandwidth loses rank as its weight grows ($0.75d$,
+$0.58d$, $0.38d$; Fig.~\ref{fig:main}c) and its Gaussian-fit KL reaches 1.4 at $T_{\mathrm{hi}}$. Even its best point ($96.2\pm0.5$
+at 23.37\,dB) has rank $0.75d$. The IMQ kernel is better but also loses
+rank at larger weights ($0.93d\to0.82d$) and degrades from 92.2 to 104.1. Its best point (92.2 at 23.27\,dB) equals SIGReg's.
+\item \textbf{SIGReg with enough slices is robust to its weight.} Over $\lambda\in\{100,500,1960\}$ its prior FID is $92.5\pm0.4$,
+$92.4\pm0.7$ and $93.5\pm0.4$ while PSNR falls by 0.55\,dB. The IMQ MMD moves by 9 FID over the same 0.5\,dB, and the VAE by 7 over 0.8\,dB.
+\item \textbf{At $d=64$ the methods tie.} At $T_{\mathrm{hi}}=20.69$\,dB the aggregate losses score 86.4--87.2 (SIGReg with $32d$
+slices 86.7, with 256 slices 86.4; IMQ MMD 86.8). The Gaussian MMD never lowers PSNR to $T_{\mathrm{hi}}$; its best point is 87.0 at 21.21\,dB,
+and it loses rank as its weight grows ($0.86d\to0.50d$, prior FID up to 120), and the $\beta=1$ $\sigma$-VAE reaches $85.4\pm0.4$ at a
+higher PSNR (21.43\,dB). Only the matched VAE ($\beta\approx17$) is far behind (124.5; Appendix~\ref{app:d64}).
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{CIFAR-10, $d=128$, 100 epochs. Top: unmatched points (three-seed means). Bottom: interpolated at
+$T_{\mathrm{hi}}=\mathrm{AE}-0.5=22.92$\,dB validation PSNR (three seeds per bracketing weight unless marked $^1$: one seed).
+PSNR and rFID on test images; G-fit KL per dimension; gFID with 10k samples.}
+\label{tab:main}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llcccccc}
+\toprule
+ & Method & PSNR$\uparrow$ & rFID$\downarrow$ & G-fit KL$\downarrow$ & rank$/d\uparrow$ & gFID prior$\downarrow$ & gFID flow$\downarrow$ \\
+\midrule
+ & AE (unregularized) & 23.5 & 49.3 & 14.3 & 0.73 & 376 & 74.9 \\
+ & $\sigma$-VAE, $\beta=1$ & 23.8 & 53.3 & 0.070 & 0.86 & 98.3 & 80.1 \\
+ & $\sigma$-VAE, $\beta=2.5$ & 23.9 & 54.2 & 0.029 & 0.94 & 95.0 & 80.7 \\
+ & Ours, $\lambda=500$ & 23.3 & 50.6 & 0.023 & 0.96 & \textbf{92.4} & 75.4 \\
+\midrule
+\multirow{7}{*}{$T_{\mathrm{hi}}$} & KL ($\sigma$-VAE) & 23.0 & 74.9 & \textbf{0.018} & \textbf{0.97} & 102.3 & 93.8 \\
+ & MMD, Gaussian kernel$^1$ & 23.0 & 68.6 & 1.397 & 0.51 & 128.1 & 88.7 \\
+ & MMD, IMQ kernel & 23.0 & 53.7 & 0.093 & 0.88 & 99.1 & 76.6 \\
+ & KL + Gaussian MMD$^1$ & 23.0 & 55.9 & 0.039 & 0.93 & 93.9 & 78.1 \\
+ & KL + IMQ MMD & 23.0 & 54.8 & 0.042 & 0.92 & 92.5 & 77.3 \\
+ & KL + SIGReg (256 slices) & 23.0 & 54.5 & 0.047 & 0.92 & \textbf{92.2} & 77.8 \\
+ & \textbf{Ours: SIGReg ($32d$ slices)} & 23.0 & \textbf{52.7} & 0.035 & 0.94 & 93.0 & \textbf{75.3} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/main128.pdf}
+\caption{CIFAR-10, $d=128$, 100 epochs: validation PSNR against (a) prior-sample FID, (b) latent-flow FID and (c) effective rank of
+the codes. Each line is one method's weight sweep; circled points are means over three seeds; the dotted line is $T_{\mathrm{hi}}$.
+Star: AE with an ex-post GMM; cross: AE with the same flow. The $\sigma$-VAE's stronger weights lie off the left edge.}
+\label{fig:main}
+\end{figure}
+
+\subsection{The number of slices}
+\label{sec:slices}
+Figure~\ref{fig:ksweep} varies the number of SIGReg slices at $d=128$ and $\lambda=1960$, where 256 slices lose the most rank.
+\begin{itemize}
+\item \textbf{More slices fix most of the rank loss.} From 16 to 64, 256, 1024 and 4096 slices (two seeds each, three at 256 and
+4096) the effective rank rises from $0.36d$ to $0.61d$, $0.79d$, $0.90d$ and $0.94d$, prior FID falls from 120.2 to 105.0, 103.0,
+98.1 and 93.5, and validation PSNR rises from 20.35 to 22.75\,dB. With few slices the regularizer costs reconstruction as well as
+rank. At 4096 slices SIGReg is within 0.7 FID of CWAE, its $K\to\infty$ limit, at $T_{\mathrm{hi}}$.
+\item \textbf{VISReg saturates earlier} (95.8, 93.4, 92.8 and 92.8 at 64, 128, 512 and 2048 slices), presumably because its
+per-coordinate scale term catches part of the rank defect without slices (Table~\ref{tab:power}).
+\item \textbf{At $d=64$ the slice count does not matter:} SIGReg with 256 and 2048 slices scores $86.1\pm1.3$ and $86.3\pm0.5$
+($\lambda=1960$, rank $0.99d$ for both).
+\end{itemize}
+A 40-epoch dimension sweep had suggested that more slices were not the fix, because CWAE also lost rank at $d\ge128$
+(Appendix~\ref{app:stageD}). With 100 epochs CWAE keeps $0.97d$ at $d=128$, and the remaining rank loss of SIGReg there is the finite sketch.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/ksweep.pdf}
+\caption{Number of slices $K$ at $d=128$ (100 epochs): (a) prior-sample FID, (b) effective rank$/d$, (c) validation PSNR, for SIGReg at
+$\lambda=1960$ and VISReg at $\lambda=600$. Dashed: CWAE ($K\to\infty$) and dotted: $\sigma$-VAE, both interpolated at $T_{\mathrm{hi}}$.
+The vertical line marks $K=32d$.}
+\label{fig:ksweep}
+\end{figure}
+
+\subsection{Keeping the KL term}
+\label{sec:hybrid}
+InfoVAE recommends $\alpha=0$ for simple decoders, so we also add each aggregate term to the KL (Table~\ref{tab:main}, KL+ rows).
+\begin{itemize}
+\item \textbf{The KL repairs a weak aggregate term at $d=128$.} KL+IMQ MMD, KL+Gaussian MMD and KL+SIGReg with 256 slices reach
+92.5, 93.9 and 92.2 at $T_{\mathrm{hi}}$, against 99.1, 128.1 and 97.0 without the KL, with rank $0.92$--$0.93d$. With a strong sketch the KL adds nothing: SIGReg with $32d$
+slices alone reaches 93.0, and the hybrids' best points ($91.8\pm0.4$, $92.9\pm0.8$) are within seed noise of its 92.4.
+\item \textbf{The hybrids bring back the VAE's noise.} With a Gaussian encoder the cheapest way to make $q_\phi(z)$ Gaussian is to add
+noise, and the aggregate term rewards it. At larger weights reconstruction collapses (KL+IMQ MMD at $\lambda=300$ and 1500: 21.5 and
+15.3\,dB at $d=128$), and at $d=64$ the hybrids are 10--13 FID worse than the deterministic losses at matched PSNR (96.4, 100.0 and 97.8
+against 86.4--86.8). The 40-epoch screening found the same for random encoders with a log-variance penalty: whatever divergence is applied to
+the sampled codes, they fall on the $\sigma$-VAE's PSNR--FID curve (Appendix~\ref{app:stageA}).
+\end{itemize}
+
+\subsection{Which sketched loss?}
+\label{sec:which}
+Table~\ref{tab:which} lists every aggregate loss at matched PSNR for the three latent sizes.
+\begin{itemize}
+\item \textbf{At $d=64$ the choice hardly matters.} In the 40-epoch screening (55 runs, Appendix~\ref{app:stageA}) all six deterministic
+regularizers reached prior FID 104--107 at their weakest weights; they differ in how fast quality degrades as the weight grows. At 100
+epochs SIGReg, CWAE, VISReg, SWAE and the IMQ MMD are within 1 FID of each other.
+\item \textbf{At $d=128$ the losses that keep rank win.} CWAE (92.3), SIGReg with $32d$ slices (93.0) and VISReg (94.0) keep
+$0.94$--$0.97d$; SIGReg with 256 slices (97.0, $0.87d$), the IMQ MMD (99.1, $0.88d$) and SWAE (104.5, $0.84d$, one seed) do not.
+CWAE is slightly better than Ours but needs all pairwise distances, so its cost is that of an MMD. VISReg is as good with fewer slices,
+but at $d=64$ 31\% of its prior samples fall in holes of the code distribution (under 1\% for SIGReg). We keep SIGReg as the method
+and VISReg as its strongest alternative.
+\item \textbf{A second-order term is better still.} The Gaussian-fit KL (SACReg) and SIGReg+SACReg reach 90.2 and 88.8 at $d=128$,
+and their best points ($86.0\pm1.2$, $87.0\pm0.9$) are the best samples of our study. At $d=64$ SACReg alone is the worst loss (103.9)
+because it ignores shape. We report them as a reference for what first-order tests miss, not as our method.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Prior-sample FID / effective rank$/d$ at $T_{\mathrm{hi}}(d)$, 100 epochs. Seeds per bracketing weight: three at
+$d\le128$ unless marked $^1$ (one seed), two to three at $d=256$. --: not run; $^\dagger$never reaches $T_{\mathrm{hi}}$ inside the
+grid (value at its point closest to $T_{\mathrm{hi}}$). The $\sigma$-VAE's best point is above $T_{\mathrm{hi}}$ at $d\le128$ (85.4 and 95.0).}
+\label{tab:which}
+\small
+\begin{tabular}{lccc}
+\toprule
+Method & $d=64$ & $d=128$ & $d=256$ \\
+\midrule
+KL ($\sigma$-VAE) & 124.5 / 0.99 & 102.3 / 0.97 & \textbf{116.8} / 0.75 \\
+MMD, Gaussian kernel & 87.0$^{1\dagger}$ / 0.86 & 128.1 / 0.51$^1$ & -- \\
+MMD, IMQ kernel & 86.8 / 0.99 & 99.1 / 0.88 & 129.4 / 0.78 \\
+\midrule
+\textbf{Ours: SIGReg, $32d$ slices} & 86.7 / 0.99 & 93.0 / 0.94 & 129.4 / 0.79 \\
+SIGReg, 256 slices & \textbf{86.4} / 0.99 & 97.0 / 0.87 & 133.5 / 0.74 \\
+VISReg, $4d$ slices & 87.2 / 0.99 & 94.0 / 0.94 & 133.7$^{1\dagger}$ / 0.79 \\
+SWAE, $4d$ slices & 87.4 / 0.97$^1$ & 104.5 / 0.84$^1$ & -- \\
+CWAE ($K\to\infty$) & 86.6 / 0.99 & \textbf{92.3} / 0.97 & 123.6 / 0.82 \\
+\midrule
+\multicolumn{4}{l}{\emph{Second-order reference}} \\
+SACReg (Gaussian-fit KL) & 103.9 / 0.90 & 90.2 / 0.98 & 107.9 / 0.97 \\
+SIGReg+SACReg & 91.7 / 0.96 & 88.8 / 0.98 & 107.7 / 0.96 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Beyond prior samples}
+\label{sec:latent}
+\begin{itemize}
+\item \textbf{Aggregate-matched codes are as easy for a flow as an autoencoder's.} At $d=128$ the flow on SIGReg's codes (75.3 at
+$T_{\mathrm{hi}}$) matches the flow on the AE's codes (74.9), and is better than on the matched VAE's (93.8) or the $\beta=1$ VAE's (80.1).
+It is not easier: at $d=64$ the flow converges by 5k steps for every model and moves by at most 3 FID from 5k to 50k steps.
+\item \textbf{No regularizer beats ex-post density estimation on a plain AE.} The AE with a GMM reaches 79.6 and with a flow 74.9 at
+$d=128$ (78.9 and 77.5 at $d=64$). SIGReg makes the cheapest sampler, $\N(0,I)$, about as good as an ex-post full-covariance Gaussian
+(prior and fitted-Gaussian FID within 3.4 at $d=128$, 0.2 at $d=64$), but a flexible second stage on an unregularized AE is still better.
+\item \textbf{Aggregate matching keeps class information that the KL removes.} At matched PSNR a linear probe on SIGReg's codes reaches
+45.4\% test accuracy at $d=128$ and 43.4\% at $d=64$, against 40.8\% and 38.2\% for the $\sigma$-VAE, 45.0\% and 43.9\% for the IMQ MMD, and
+41.4\% and 41.6\% for the AE (three seeds; seed s.d.\ $\le0.6$). VISReg is highest at $d=128$ (46.2\%). A 20-nearest-neighbour probe gives the
+same order at $d=128$ (VAE 25.1, SIGReg 37.1, IMQ MMD 38.5, VISReg 54.6\%).
+\item \textbf{No memorization.} The median nearest-neighbour distance from flow samples to training codes, divided by the same distance
+for held-out codes, is 0.97--1.02 for every model at $d=64$.
+\end{itemize}
+
+\subsection{Larger latent dimension}
+\label{sec:larger_d}
+At $d=256$ (Table~\ref{tab:which}, right) the AE reaches 26.27\,dB and $T_{\mathrm{hi}}=25.77$\,dB.
+\begin{itemize}
+\item \textbf{More slices help but do not rescue SIGReg.} With 8192 slices its prior FID at $T_{\mathrm{hi}}$ improves from 133.5 to 129.4
+(best point $126.5\pm0.6$ at 26.0\,dB, against 134.2 with 256 slices), but the rank stays at $0.76$--$0.80d$ and a stronger weight
+loses PSNR without gaining rank.
+\item \textbf{Every first-order loss is behind the VAE.} CWAE (123.6), the IMQ MMD (129.4) and SIGReg (129.4) are all worse than the
+$\sigma$-VAE (116.8; $\beta=1$: $113.6\pm0.7$ at 25.72\,dB). Their fitted-Gaussian FIDs are about 103, so 20--27 FID of their prior FID is
+second-order mismatch that the losses do not see (the VAE's gap is 19). This is the $O(1/d)$ population gap of Section~\ref{sec:what_they_see}: CWAE has no
+sketch error and fails too, and in a 40-epoch run a $4\times$ larger batch barely helped SIGReg (rank $0.30d\to0.37d$; Appendix~\ref{app:stageD}).
+\item \textbf{The Gaussian-fit KL does not have this problem.} SACReg keeps $0.97d$ and reaches 107.9 (prior--Gaussian gap 2.5).
+\end{itemize}
+
+%=====================================================================
+\section{Discussion and Limitations}
+%=====================================================================
+\paragraph{Why the KL is the wrong tool for prior matching.} Equation~\eqref{eq:kl_identity} says the per-sample KL sees the
+aggregate through one number and spends most of its value on posterior entropy. Our results show the consequence: to move toward
+the prior, a VAE adds noise and its decoder blurs (rFID 74.9 against 52.7 at the same PSNR), and its natural operating point at
+$\beta=1$ leaves the aggregate off the prior at $d=128$. An aggregate loss lets the encoder stay deterministic and still match
+the prior. At $d=64$ the VAE's natural operating point happens to be as good as any aggregate loss, so there the advantage is a wider
+usable range of trade-offs rather than a better best point.
+
+\paragraph{The sketch must grow with $d$.} SIGReg's default of 256 slices comes from self-supervised learning. As a prior-matching
+loss at $d=128$ it is too small, and the failure looks like a property of the statistic (loss of rank, worse PSNR) when it is a
+property of the sketch. Keeping the KL term hides the problem, but at the price of the VAE's noise. With $K=32d$ slices the cost at
+$B=256$ is negligible next to the network; it would matter for much larger batches or latents.
+
+\paragraph{First-order tests weaken with dimension.} Every first-order statistic, sliced or not, sees a rank or spectrum defect only
+through an $O(1/d)$ gap. This barely matters at $d=64$, is fixed by more slices at $d=128$, and dominates at $d=256$, where even the
+VAE's second-moment penalty does better. It would dominate for the spatial latents of latent diffusion, where $d$ is in the
+thousands, unless the test is applied per token or per channel or combined with a second-order term.
+
+\paragraph{Limitations.} Reconstruction uses MSE only, so all FIDs are dominated by blur and conclusions concern the latent
+regularizer given such a decoder. The main comparison uses one dataset and one architecture, and the ranking does not transfer to
+MNIST: with the same convolutional autoencoder at $d=16$ (100 epochs, three seeds, FID on MNIST-classifier features), the $\sigma$-VAE
+at $\beta=25$ reaches FID 124 at 21.8\,dB, against 216 for SIGReg (256 slices, $16d$) and the IMQ MMD at 22.0 and 21.9\,dB and 178 for
+the best CWAE point; interpolated at $\mathrm{AE}-0.5$\,dB the VAE scores about 160 and SIGReg 217 (Appendix~\ref{app:mnist}). with a ViT autoencoder the seed spread at our budget is
+too large to rank the VAE against aggregate matching (Appendix~\ref{sec:vit_cifar}). Headline points have three seeds (two at
+$d=256$), many sweep points one, and matched comparisons interpolate between weights. The Gaussian-kernel MMD uses one bandwidth
+(InfoVAE does not state its kernel), so its failure may be partly a bandwidth choice; the IMQ kernel is the robust alternative. At 100
+epochs the AE overfits (validation PSNR drops by 0.7\,dB from 40 epochs at $d=64$); the KL term counteracts this, which helps the VAE.
+Deterministic encoders have unbounded $I(X;Z)$, so we measure information only indirectly (reconstruction, rank, linear probes).
+
+\section{Conclusion}
+The KL term of a VAE is a per-sample surrogate for matching the aggregate posterior to the prior, and it pays for prior matching
+with noise. Replacing it with a sketched aggregate loss, SIGReg with enough slices, gives an autoencoder whose prior samples beat
+the KL and an MMD at matched reconstruction on CIFAR-10 at $d=128$ (93.0 against 102.3 and 99.1), with codes that keep more class information
+and stay as easy to model as an autoencoder's. The number of slices must grow with the latent dimension, and at $d=256$ first-order
+tests are no longer enough; on MNIST at $d=16$ the VAE is clearly better. An unregularized autoencoder with a fitted density model remains a strong baseline that these losses
+approach but do not beat.
+
+\paragraph{Team Contributions}
+\todo{}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\appendix
+
+\section{Screening at 40 epochs ($d=64$, Stage A)}
+\label{app:stageA}
+Figure~\ref{fig:stageA} and Table~\ref{tab:stageA} summarize 55 screening runs ($d=64$, 40 epochs, one seed) used to choose the
+aggregate losses for the main runs. Here RE- denotes a random encoder that applies the same loss to $z=\mu+\sigma\epsilon$ and adds the
+log-variance penalty $\lambda_p\E\sum_j|\log\sigma_j^2|$ of \cite{rubenstein2018latent}; SIGReg uses 256 slices and the weights of the
+variants were put on a common SIGReg-equivalent scale by matching their initial gradient norms. Targets are $T_{\mathrm{hi}}=21.36$ and
+$T_{\mathrm{lo}}=20.36$\,dB ($\mathrm{AE}-0.5$ and $-1.5$\,dB).
 \begin{itemize}
 \item \textbf{Deterministic aggregate matching makes the plain prior usable at almost no reconstruction cost.}
 The AE reaches 21.86\,dB, but its codes are far from $\N(0,I)$ (Gaussian-fit KL 8.1 nats per dimension) and prior samples
@@ -314,7 +541,6 @@ there (105.8) was its best seed (mean 108.8$\pm$3.1). The $\sigma$-VAE with $\be
 \item VISReg, CWAE and SIGReg+SACReg never reach $T_{\mathrm{lo}}$ inside the grid: their reconstruction barely degrades
 up to SIGReg-equivalent weights of $10^4$. Their $T_{\mathrm{lo}}$ entries are therefore taken at a higher PSNR, which favours them.
 \end{itemize}
-
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{figures/stageA_frontier.pdf}
@@ -354,11 +580,10 @@ $\sigma$-VAE & 133.9 & 156.3 & 124.7 & 123.6 & 145.1 \\
 \end{tabular}
 \end{table}
 
-\subsection{Reconstruction--prior-matching frontier (Stage B)}
-\label{sec:stageB}
-Stage B retrains the AE, the $\sigma$-VAE, SIGReg and the promoted variants for 100 epochs at the weights that hit
-$T_{\mathrm{hi}}$ and $T_{\mathrm{lo}}$ in Stage A (three seeds at $T_{\mathrm{hi}}$ for the AE, $\sigma$-VAE, SIGReg, CWAE and
-VISReg), plus a stronger weight and each method's weakest Stage A weight (Fig.~\ref{fig:stageB}, Table~\ref{tab:main}).
+\section{$d=64$ at 100 epochs (Stage B)}
+\label{app:d64}
+Table~\ref{tab:d64} and Figure~\ref{fig:stageB} give the $d=64$ comparison at 100 epochs, with a second target
+$T_{\mathrm{lo}}=\mathrm{AE}-1.5$\,dB. SIGReg here uses 256 slices; with 2048 slices it scores 86.7 at $T_{\mathrm{hi}}$ (Table~\ref{tab:which}).
 At 100 epochs the AE overfits: its training MSE (0.0036) is 2.5 times its validation MSE (0.0090), and validation PSNR falls from 21.86 to
 21.19\,dB while rFID improves from 88 to 67. The targets move with it ($T_{\mathrm{hi}}=20.69$, $T_{\mathrm{lo}}=19.69$\,dB).
 Seed standard deviations at $T_{\mathrm{hi}}$ are at most 1.0 FID for prior and GMM samples (2.6 for SACReg) and 2.5 for flow samples.
@@ -382,12 +607,11 @@ behind the deterministic regularizers, so part of their advantage there was trai
 \item \textbf{Among aggregate regularizers the choice hardly matters at $d=64$.} SIGReg, CWAE, VISReg and WAE-MMD are within about
 three seed standard deviations (86.3--87.3 at $T_{\mathrm{hi}}$), and the 10-FID lead of VISReg over SIGReg in Stage A (one seed,
 40 epochs) does not survive three seeds at 100 epochs. The moment-based losses are worse at this size: SIGReg+SACReg 91.7, SACReg 103.9,
-with 31--35\% of prior samples in holes (cf.\ Stage D, where the order reverses at $d\ge128$).
+with 31--35\% of prior samples in holes (cf.\ Appendix~\ref{app:stageD}, where the order reverses at $d\ge128$).
 \item \textbf{No regularizer beats ex-post density estimation on a plain AE.} The AE with a GMM reaches 78.9 and with a
 flow 77.5. Aggregate regularization makes the simplest sampler as good as a fitted full-covariance Gaussian
 (prior and ex-post Gaussian FIDs agree within 1), but a flexible second stage on an unregularized AE is still better.
 \end{itemize}
-
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{figures/stageB_frontier.pdf}
@@ -401,8 +625,8 @@ Left: prior samples (black star: AE with an ex-post GMM). Right: latent-flow sam
 \caption{CIFAR-10 at matched validation PSNR (Stage B, 100 epochs, $d=64$), interpolated between bracketing weights.
 PSNR and rFID on the test set; gFID uses 10k samples against the 50k training images. Seed s.d.\ at $T_{\mathrm{hi}}$: $\le1.0$ (prior, GMM; SACReg 2.6), $\le2.5$ (flow).
 WAE-MMD never reaches $T_{\mathrm{lo}}$. The $\sigma$-VAE with $\beta=1$ lies above both targets and is listed at its own PSNR (three seeds).}
-\label{tab:main}
-\small
+\label{tab:d64}
+\footnotesize\setlength{\tabcolsep}{4pt}
 \begin{tabular}{llcccccc}
 \toprule
  & Method & PSNR$\uparrow$ & rFID$\downarrow$ & G-fit KL$\downarrow$ & gFID prior$\downarrow$ & gFID GMM$\downarrow$ & gFID flow$\downarrow$ \\
@@ -428,38 +652,11 @@ WAE-MMD never reaches $T_{\mathrm{lo}}$. The $\sigma$-VAE with $\beta=1$ lies ab
 \end{tabular}
 \end{table}
 
-\subsection{Generation from the latent space (Stage C)}
-Every Stage B model is also sampled through the ex-post samplers (Table~\ref{tab:main}, right; Fig.~\ref{fig:stageC}).
-\begin{itemize}
-\item \textbf{Regularized latents are not easier for a second-stage model.} A latent flow converges by 5k steps for every encoder.
-From 5k to 50k steps its FID moves by at most 3 (AE 77.6$\to$77.5, SIGReg 82.0$\to$81.6, CWAE 82.6$\to$81.0).
-None of the regularizers makes the flow learn faster. The flow on the plain AE (77.5) and on the $\beta=1$ $\sigma$-VAE (77.8) stays the best sampler, against 81--82 for the aggregate regularizers.
-At $d=64$, after per-dimension standardization, the AE's codes are no harder to model than Gaussianized codes.
-PCA whitening or no normalization changes the flow FID by at most 3.
-\item \textbf{The second stage gains little on top of aggregate matching.} For the deterministic regularizers the GMM improves on the
-prior by 3.6--5.2 FID and the flow by 3.4--5.7; for the AE they are the only usable samplers (prior 364 $\to$ flow 77.5).
-For the $\sigma$-VAE the flow is no better than the prior at either target.
-\item \textbf{No memorization.} The median nearest-neighbour distance from flow samples to training codes, divided by the same
-distance for held-out codes, is 0.97--1.02 for every model, and 1.00--1.15 for GMM samples.
-\item \textbf{Precision and recall of GMM samples} ($k=3$) are nearly identical for the AE (0.50/0.10) and the deterministic
-regularizers at $T_{\mathrm{hi}}$ (0.48--0.50/0.08--0.10). The $\sigma$-VAE loses both at matched PSNR
-(prior samples 0.33/0.05 against 0.44--0.48/0.06--0.09).
-\item \textbf{Holes do not show up in FID.} At $T_{\mathrm{hi}}$, 31\% of VISReg's prior samples (73\% at its strongest weight) are farther
-from their nearest training code than 99\% of training codes are from theirs, against under 1\% for SIGReg and CWAE.
-Its prior FID is nevertheless the same.
-The decoder maps those regions to plausible images, so a hole rate is a diagnostic, not a quality measure.
-\end{itemize}
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\linewidth]{figures/stageC_flow.pdf}
-\caption{Stage C: FID of latent-flow samples vs.\ flow training steps for the Stage B models at the $T_{\mathrm{hi}}$ weights
-(mean of three seeds). Left: per-dimension standardized codes (dotted: the ex-post GMM). Right: PCA-whitened codes.}
-\label{fig:stageC}
-\end{figure}
-
-\subsection{Latent dimension (Stage D)}
-Stage D repeats the 40-epoch setup at $d\in\{32,128,256\}$ with the Stage B weights plus one weaker weight per method.
+\section{Latent dimension at 40 epochs (Stage D) and batch size (Stage E)}
+\label{app:stageD}
+A 40-epoch sweep over $d\in\{32,64,128,256\}$ (Fig.~\ref{fig:stageD}) used the screening weights plus one weaker weight per method, with
+SIGReg at 256 slices. The batch size stays at $B=256$, so $B/d$ falls from 8 to 1. Its conclusion that more slices do not help was
+revised by the 100-epoch slice sweep (Sec.~\ref{sec:slices}): at $d=128$ and 100 epochs CWAE keeps $0.97d$ and SIGReg with $32d$ slices $0.94d$.
 The batch size stays at $B=256$, so $B/d$ falls from 8 to 1. Fig.~\ref{fig:stageD} reports every quantity at
 $T_{\mathrm{hi}}(d)=\mathrm{AE}(d)-0.5$\,dB.
 \begin{itemize}
@@ -483,10 +680,9 @@ At $d=128$ SACReg gives the best 40-epoch prior samples (94.3), close to the AE 
 SIGReg+SACReg (98.0), CWAE (106.2), SIGReg (110.6) and VISReg (112.2). At $d=256$ only SACReg and SIGReg+SACReg stay within
 10 FID of the AE's GMM (111.5 and 112.5 against 102.0). CWAE is at 145 and VISReg at 161. SIGReg does not reach $T_{\mathrm{hi}}$ (146 at its weakest weight).
 With a stronger weight SACReg reaches 91.6 at $d=256$, but at 3.4\,dB below the AE.
-\item At 40 epochs the $\sigma$-VAE is the worst at every $d$ (125--134 at $d\ge64$); Section~\ref{sec:b128} repeats $d=128$ and 256 at 100 epochs. At $d=32$ every regularizer is 18--28 FID behind the AE's
+\item At 40 epochs the $\sigma$-VAE is the worst at every $d$ (125--134 at $d\ge64$); Section~\ref{sec:main} repeats $d=128$ and 256 at 100 epochs. At $d=32$ every regularizer is 18--28 FID behind the AE's
 GMM: there, the bottleneck rather than the prior limits the samples.
 \end{itemize}
-
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{figures/stageD_dim.pdf}
@@ -496,113 +692,11 @@ GMM: there, the bottleneck rather than the prior limits the samples.
 \label{fig:stageD}
 \end{figure}
 
-\subsection{The main budget at larger $d$}
-\label{sec:b128}
-Stage D used 40 epochs, and at $d=64$ the 100-epoch budget let the $\sigma$-VAE catch up. We therefore repeat the Stage B
-comparison at 100 epochs for $d=128$ (every method) and $d=256$ (Table~\ref{tab:b128}, Fig.~\ref{fig:b128}). The AE reaches 23.42\,dB at $d=128$ and
-26.27\,dB at $d=256$, against 21.19\,dB at $d=64$.
-\begin{itemize}
-\item \textbf{At $d=128$ the Gaussian-fit KL beats the $\sigma$-VAE at every operating point.} At $T_{\mathrm{hi}}=22.92$\,dB, the prior
-samples of SIGReg+SACReg and SACReg score 88.8 and 90.2 and the $\sigma$-VAE's 102.3, with the sliced losses in between (CWAE 92.3, VISReg 94.1,
-SIGReg 96.2). Unlike at
-$d=64$, the VAE's best point does not close the gap: $\beta=1$ gives $98.3\pm0.7$ (three seeds) and $\beta=2.5$ gives $95.0$ (three seeds),
-against $86.0\pm1.2$ for SACReg at $\lambda=25$ (three seeds), 0.5\,dB lower in PSNR but with sharper reconstructions (rFID 49.3 against 53.3).
-\item \textbf{The VAE's aggregate posterior is what fails.} At $\beta=1$ and $d=128$ its Gaussian-fit KL is 0.070 per dimension, ten
-times SACReg's. Sampling from a Gaussian fitted to its codes instead of $\N(0,I)$ improves its FID by 8, against 0.3 for SACReg. Its
-ex-post GMM and flow (82.9, 80.1) are also worse than SACReg's (77.4, 74.6) and the AE's (79.7, 74.9).
-\item \textbf{Sliced losses lose rank at the main budget too.} SIGReg's codes have effective rank $0.92d$ at $\lambda=100$ and $0.79d$ at
-$\lambda=1960$, and its Gaussian-fit KL at $T_{\mathrm{hi}}$ is 0.11, against 0.008--0.009 for SACReg and SIGReg+SACReg.
-\item \textbf{$d=128$ gives the best samples of the study.} SACReg's prior samples (86.0) beat a Gaussian fitted to the AE's codes (87.6)
-and its flow samples (74.6) match the AE's flow, at 23.2\,dB. At $d=256$ every sampler is worse (AE: GMM 95.6, flow 86.1).
-At $T_{\mathrm{hi}}(256)=25.77$\,dB (two to three seeds per bracketing weight), SIGReg+SACReg scores 107.7, SACReg 107.9, the $\sigma$-VAE 116.8,
-CWAE 123.6 and SIGReg 133.5 (effective rank $0.74d$). Lower down, at 24.3--24.5\,dB, SACReg reaches 96.7 and the
-$\sigma$-VAE ($\beta=4$) 107.8.
-\end{itemize}
-
-\begin{table}[t]
-\centering
-\caption{CIFAR-10, 100 epochs, $d=128$. Top: unmatched operating points (means over three seeds).
-Bottom: interpolated at $T_{\mathrm{hi}}=\mathrm{AE}-0.5=22.92$\,dB validation PSNR (seed means where available; seed s.d.\ of the interpolated prior FID $\le1.6$ where three seeds bracket $T_{\mathrm{hi}}$). Columns as in Table~\ref{tab:main}.}
-\label{tab:b128}
-\small
-\begin{tabular}{llcccccc}
-\toprule
- & Method & PSNR$\uparrow$ & rFID$\downarrow$ & G-fit KL$\downarrow$ & gFID prior$\downarrow$ & gFID GMM$\downarrow$ & gFID flow$\downarrow$ \\
-\midrule
- & AE (unregularized) & 23.5 & 49.3 & 14.4 & 376 & 79.7 & 74.9 \\
- & $\sigma$-VAE, $\beta=1$ & 23.8 & 53.3 & 0.070 & 98.3 & 82.9 & 80.1 \\
- & SACReg, $\lambda=25$ & 23.3 & \textbf{49.3} & 0.007 & \textbf{86.0} & \textbf{77.4} & \textbf{74.6} \\
-\midrule
-\multirow{6}{*}{$T_{\mathrm{hi}}$} & $\sigma$-VAE & 23.0 & 74.9 & 0.018 & 102.3 & 92.3 & 93.8 \\
- & SIGReg & 23.0 & 53.6 & 0.109 & 96.2 & 80.4 & 75.3 \\
- & CWAE & 23.0 & 52.1 & 0.014 & 92.3 & 81.4 & 75.1 \\
- & VISReg & 23.0 & 52.2 & 0.041 & 94.1 & 78.6 & \textbf{71.8} \\
- & SIGReg+SACReg & 23.0 & \textbf{51.4} & 0.008 & \textbf{88.8} & \textbf{78.2} & 72.4 \\
- & SACReg & 23.0 & 52.7 & 0.009 & 90.2 & 78.9 & 74.2 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\linewidth]{figures/stageB128_frontier.pdf}
-\caption{The main budget (100 epochs) at $d=128$: validation PSNR vs.\ FID. Left: prior samples (star: AE with an ex-post GMM).
-Right: latent-flow samples (cross: AE with the same flow). Circled points are means over three seeds; the dashed line is $T_{\mathrm{hi}}$.
-The $\sigma$-VAE's stronger weights ($\beta=17.4$, 40) lie off the left edge.}
-\label{fig:b128}
-\end{figure}
-
-%=====================================================================
-\section{Discussion and Limitations}
-%=====================================================================
-\paragraph{What aggregate matching buys.} Dropping the information term removes the blur that a VAE pays when it is pushed to
-stronger prior matching. Our deterministic models are 38--58 FID better than a $\sigma$-VAE at 0.5--1.5\,dB below the AE, and every
-random-encoder variant gives that back. At $d=64$ and its natural operating point ($\beta=1$, 100 epochs), however, the $\sigma$-VAE
-is as good as any of them, so there the advantage is a wider usable range of reconstruction--prior trade-offs, not a better best point.
-At $d=128$ the best point also moves: the VAE's aggregate posterior drifts from $\N(0,I)$ (Gaussian-fit KL 0.07 per dimension) and
-SACReg's prior samples are 9 FID better than the VAE's best point ($\beta=2.5$) and 12 better than $\beta=1$.
-The prior they produce is as good as an ex-post full-covariance Gaussian, so they are a cheap way to get a usable
-$\N(0,I)$ prior without a second stage. They are not a better generator than a plain autoencoder followed by a density model,
-and at $d=64$ they do not make the codes easier for that model. Claims that isotropic Gaussian latents help two-stage
-generation should therefore be checked against an ex-post baseline at matched reconstruction.
-
-\paragraph{Sliced tests weaken with dimension.} A sliced test sees a rank or spectrum defect only through the spread of
-projected variances. Its population gap falls as $1/d$, and its finite-batch power also falls with $d/B$. A 4$\times$ larger batch
-fixes the second but not the first (Stage E). This barely matters at $d=64$, but it already costs rank at $d=128$.
-It would dominate for the spatial latents of latent diffusion models, where $d$ is in the thousands, unless the test is applied
-per token or per channel. A second-order term covers the blind spot: SIGReg+SACReg is within 1.5 FID of the best loss at $d=64$ and
-keeps full rank at $d=256$. Moment-based terms have their own finite-batch issue. The batch Gaussian-fit KL of exactly Gaussian codes
-has expectation $\approx d/4B$ per dimension (0.07, 0.16 and 0.50 at $d=64$, 128, 256 for $B=256$), nearly the same for
-light- or heavy-tailed codes. At $B\approx d$ the penalty is mostly this constant offset. Its gradient is driven by the smallest
-eigenvalues of the batch covariance, which sit far below the true ones (the Marchenko--Pastur lower edge is
-$(1-\sqrt{d/B})^2=0.09$ at $d=128$), and at $B\le d$ the batch covariance is singular. None of this moves the expected minimizer away
-from $\N(0,I)$, and in our runs SACReg still kept full rank at $d=256$, but it makes the loss value a poor diagnostic at $B\approx d$.
-
-\paragraph{Limitations.} Reconstruction uses MSE only, so all FIDs are dominated by blur (an MSE-trained AE has reconstruction
-FID 67), and conclusions concern the latent regularizer given such a decoder. We use one dataset and mainly one architecture.
-The conclusions depend on the architecture: with a ViT autoencoder on CIFAR-10 the sliced regularizers do not beat the $\beta=1$ VAE, and ViT
-results vary by up to 52 FID across seeds (Appendix~\ref{sec:vit_cifar}). Most sweep points use one seed (headline
-points three), and matched-PSNR comparisons interpolate between weights. The deterministic encoders have unbounded $I(X;Z)$, so we measure information only
-indirectly (reconstruction, effective rank). At 100 epochs the AE overfits (validation PSNR drops by 0.7\,dB from 40 epochs). The
-KL term counteracts this, which helps the $\beta=1$ VAE, and Stage B compares methods in a regime where early stopping would help
-the deterministic models.
-
-\section{Conclusion}
-Matching only the aggregate posterior to $\N(0,I)$ with a sketched normality test gives an autoencoder whose prior samples
-stay sharp as reconstruction is traded away, where a VAE blurs. At its standard weight the VAE is equally good at $d=64$ but 12 FID
-worse at $d=128$, where a Gaussian-fit KL gives the best samples of our study. The choice among SIGReg, CWAE and VISReg matters little once
-reconstruction is matched. These conclusions hold for a convolutional autoencoder; with a ViT the seed spread at our budget
-is too large to rank them. Sliced tests need a batch much larger than the latent dimension; a second-order Gaussian-fit term
-removes this weakness and is the best choice at $d\ge128$. An unregularized autoencoder with a fitted density remains a strong
-baseline that these regularizers match but do not beat.
-
-\paragraph{Team Contributions}
-\todo{}
-
-\bibliographystyle{plainnat}
-\bibliography{references}
-
-\appendix
+\section{Optimization properties of the slice statistics}
+Two properties of the Epps--Pulley statistic matter for optimization. (a) Its influence is bounded: the pull on a projected outlier is
+$\propto|u|e^{-u^2/4}$, and the scale gradient vanishes as $s\to0$ or $s\to\infty$ (Fig.~\ref{fig:gradient_profiles}). This explains why a
+collapsed latent receives little restoring force (Appendix~\ref{app:mnist}). (b) The official SIGReg multiplies the statistic by $B$; with a
+batch-mean reconstruction loss its effective weight then grows with $B$, so we use the mean form throughout.
 
 \begin{figure}[t]
 \centering
@@ -628,6 +722,11 @@ runs lie 3--16\% below it.
 random-encoder variants ($-7$ to $-13\%$) are slightly better, SIGReg and VISReg are on the curve, and SACReg alone is
 43\% worse: matching only the first two moments leaves the shape mismatch, and 31--96\% of prior samples land
 in holes of the code distribution.
+\item \textbf{At 100 epochs and $d=16$ the VAE wins (three seeds).} A later rerun of the convolutional model with the main
+protocol (66 runs) gives, near the same PSNR, FID 124 for the $\sigma$-VAE ($\beta=25$, 21.79\,dB), 216 for SIGReg ($\lambda=300$,
+22.00\,dB), 216 for the IMQ MMD ($\lambda=100$, 21.93\,dB), 219 for VISReg ($\lambda=300$, 21.74\,dB) and 178 for CWAE ($\lambda=4000$,
+21.38\,dB). Unlike CIFAR-10 at $d\ge64$, here
+the KL's noise does not cost the VAE its prior samples.
 \item \textbf{The ViT collapses early in training.} Every ViT run first converges to the mean image (all codes at one point; the SIGReg value
 during this plateau equals the Epps--Pulley statistic of a point mass, $\sqrt{2\pi}(1-\sqrt2+1/\sqrt3)\approx0.41$).
 Conv runs leave this state within 200 steps; ViT runs take 400--5400 steps depending on the regularizer, most
@@ -678,7 +777,7 @@ in holes (204 and 58\% at $\lambda=250$). Its codes are nevertheless easy for a 
 \centering
 \caption{CIFAR-10, $d=64$, 40 epochs (last block: 100 epochs, mean of two seeds), no augmentation: ViT-S (patch 4) against the convolutional autoencoder. PSNR on validation, rFID on test, gFID with 10k samples (flow: 10k steps). Conv rows: mean of two seeds; ViT rows: one seed unless marked (ViT seeds differ by up to 0.8\,dB and 52 FID). Bold: best within each ViT block.}
 \label{tab:vit_cifar}
-\small
+\footnotesize\setlength{\tabcolsep}{3pt}
 \begin{tabular}{llcccccc}
 \toprule
  & Method & PSNR$\uparrow$ & rFID$\downarrow$ & eff.\ rank$/d$ & gFID prior$\downarrow$ & gFID GMM$\downarrow$ & gFID flow$\downarrow$ \\

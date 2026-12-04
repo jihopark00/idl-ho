@@ -921,3 +921,45 @@ alphaXiv로 본문을 읽은 문헌 조사(sub-agent) 결과를 요약했다. "�
 - (P0) d=128 seed 추가: wae λ50/150/500 s1,s2 + λ20; klwae λ50 s1,s2 + λ150 ×3; klsigreg λ100 s1,s2 + λ200 ×3
 - (P1) d=256 wae λ50 s1,s2; d=64 klsigreg λ100 s1,s2, klwae λ100 ×3; K=16/64/1024 s1
 - 3-8에서 idle-exit된 worker 4개는 다시 띄웠다 (GPU 1,2,5,7).
+
+**Round I2 최종 (16:41, 47/47 완료, 실패 0) — 표: `scratchpad/out/infoI2_d{64,128,256}.txt`:**
+- **d=128 (Ours = SIGReg, K=4096=32d, 3 seeds):**
+  - λ100/500/1960 → prior 92.5±0.4 / 92.4±0.7 / 93.5±0.4, rank 0.92/0.96/0.94, gKL 0.041/0.023/0.044.
+  - λ를 20배 바꿔도 prior가 1 FID 안에서 움직인다. K=256은 92.4→103.0, IMQ-MMD는 92.2→104.1, VAE는 95→191로 변한다.
+  - T_hi(22.92 dB): SIGReg-K4096 93.0 (gap 3.5, flow 75.3), VAE 102.3 (flow 93.8), InfoVAE-RBF 128.1, IMQ-MMD 99.1, CWAE 92.3, SIGReg-K256 97.0.
+  - best (PSNR≥T_hi): SIGReg-K4096 92.4 (23.15 dB), VAE 95.0 (23.78 dB), IMQ-MMD 92.2 (23.27 dB), CWAE 90.8.
+  - 같은 PSNR 23.3 dB에서 VAE frontier 보간값은 ~98.9이고 SIGReg λ100은 92.5다.
+  - **K 표 (λ1960, 2 seeds):**
+
+    | K | PSNR | prior | rank |
+    |---|---|---|---|
+    | 16 | 20.35 | 120.2 | 0.36 |
+    | 64 | 21.56 | 105.0 | 0.61 |
+    | 256 | 22.25 | 103.0 | 0.79 |
+    | 1024 | 22.66 | 98.1 | 0.90 |
+    | 4096 | 22.75 | 93.5 | 0.94 |
+
+    seed가 추가돼도 단조 경향은 그대로다.
+  - KL 혼합 (3 seeds): klsigreg(K=256) λ200 91.8±0.4 (22.96 dB), T_hi 92.2. klwae λ150 91.9±1.0 (22.29 dB), T_hi 92.5. 순수 SIGReg-K4096과 같은 수준이라 혼합의 추가 이득은 없다.
+  - SACReg/SIGSAC(참고용)는 86–88로 가장 좋다.
+- **d=64 (SIGReg K=2048, 3 seeds):** λ1960 86.3±0.5, λ8010 87.1±1.1, T_hi 86.7. K=256(86.4)과 같아서 d=64에서는 K가 병목이 아니다. VAE best는 85.4 (λ1/2.5, 21.4–21.5 dB)다. **d=64에서는 VAE, IMQ-MMD, SIGReg, CWAE가 85–86으로 동률이다.**
+- **d=256 (SIGReg K=8192, 2 seeds):** λ20/100/500 → 136.5/126.5/134.0, rank 0.71/0.80/0.76. K=256(133.4)보다 나아졌지만 VAE(T_hi 116.8, λ1 113.6 at 25.72 dB)와 CWAE(122.7)보다 여전히 나쁘다. **d=256은 K로 구제되지 않는다.** λ를 키우면 PSNR만 잃고 rank는 다시 떨어진다. fitted-Gaussian FID는 모두 ~102다 (gap 26–33). 공분산 구조(2차) 불일치가 남아 있다는 뜻이다. SACReg 107.9.
+  - ~~가설: batch N≈d가 원인~~ → **정정:** Stage E(batch 1024, K=256)에서 이미 batch를 키워도 d=256 rank가 0.30→0.37로 거의 안 바뀌었다. 게다가 K→∞인 CWAE(rank 0.82, 122.7)와 비슬라이스 IMQ-MMD(129.4)도 d=256에서 VAE보다 나쁘다. 따라서 d=256의 한계는 batch 잡음이 아니라, 1차/커널 통계량이 공분산 스펙트럼 결함을 보는 population gap이 O(1/d)로 줄어드는 것이다. d=128에서 K로 고쳐진 부분은 유한 K의 추가 손실이다 (CWAE는 d=128에서 rank 0.97). batch 1024 실험은 돌리지 않는다.
+- **정리 (Ours=SIGReg):** d=64 동률, d=128 우위 (matched-PSNR −6~−9 FID, λ 강건성, flow FID 75 vs 81–94), d=256 열세. 본문 비교 범위는 d≤128로 하고, d=256은 한계/분석(N≈d)으로 돌리는 안이 자연스럽다.
+- 실행 종료: 16:4x에 queueB/STOP 생성. 두 노드 모두 python 0개를 확인했고, GPU를 fork 세션(MNIST M16)에 넘겼다. **queueB/STOP은 남겨둠** (재사용 시 삭제).
+- **비용 (16:5x, fork 세션 지적 반영):**
+  - fork 세션의 MPS microbench(d=128, fwd+bwd) 기준: SIGReg K=4096은 batch 256–4096 전 구간에서 IMQ-MMD보다 느리다 (45→503 ms vs 12→362 ms). VISReg K=512는 그 1/30 수준이다.
+  - 실제 3090 학습(batch 256)의 sec_per_step(median/min)은 다르다. d=128에서 AE 45/44, VAE 45/43, IMQ-MMD 45/43, SIGReg K=256 47/44, K=4096 46/45, VISReg 44/43 ms. d=256에서 K=256 46/45, K=8192 49/48 ms. **학습 step에서 K=32d가 추가하는 비용은 ≤1–3 ms(≤5%)이고, 네트워크가 지배적이다.**
+  - 점근적으로는 SIGReg 비용이 O(B·K·(d+T)) ≈ O(32Bd²)이고 MMD는 O(B²d)다. 따라서 SIGReg가 더 싼 구간은 B > ~32d뿐이다 (d=128이면 4096). 논문 재작성 시 "batch 크기에 선형, K=32d에서는 d에 2차, B=256에서는 무시 가능"으로 쓴다. 현재 tex 188행은 투영 비용 O(BMd)를 빠뜨렸으니 함께 고친다.
+
+**Round I3 (17:11–18:40, 11 jobs, 공유 GPU 6장, 실패 0) — InfoVAE 칸 채우기:**
+- d=64 Gaussian MMD(α=1): λ300/1500/7500 → 87.0/96.7/120.3 (21.21/21.32/21.23 dB), rank 0.86/0.59/0.50. PSNR이 T_hi(20.69)까지 내려오지 않는다.
+- d=64 KL+Gaussian MMD(α=0): λ300 87.0 (21.18 dB), λ1500 117.6 (20.01 dB). T_hi 보간값은 100.0.
+- d=128 KL+Gaussian MMD: λ300 92.5 (23.21 dB), λ1500 102.9 (20.89 dB). T_hi 보간값은 93.9 (rank 0.93).
+- d=128 Gaussian MMD λ300 (3 seeds): 96.2±0.5, rank 0.75.
+- d=64 SWAE: λ300 86.6 (21.01 dB), λ3000 89.0. T_hi 보간값은 87.4.
+- **논문 재작성 완료 (18:5x):** neurips_2019.tex를 KL / MMD / SIGReg(K=32d) framing으로 다시 썼다. 백업은 `scratchpad/neurips_2019.tex.bak_preReframe`.
+  - 새 그림: `figures/main128.pdf`, `figures/ksweep.pdf` (스크립트 `scratchpad/paper_fig_info.py`).
+  - 표 행 생성: `scratchpad/make_info_tables.py`.
+  - 기존 Stage A/B/D/E, MNIST, ViT 내용은 appendix로 옮겼다.
+  - linear probe 숫자는 fork 세션의 `presentation/data/probe_cifar.csv`에서 가져왔다.
