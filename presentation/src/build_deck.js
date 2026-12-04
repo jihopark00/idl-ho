@@ -301,8 +301,8 @@ pres.addSection({ title: "Experiments" });
 {
   const s = content("Experiments", "Setup", "Experimental setup");
   s.addText([
-    { text: "Data  ", options: { bold: true } }, { text: "CIFAR-10, 32×32 color images (45k train / 5k validation)", options: { breakLine: true } },
-    { text: "Model  ", options: { bold: true } }, { text: "convolutional autoencoder (Ghosh et al., 2020); latent size d = 64 and 128; 100 epochs, batch 256", options: { breakLine: true } },
+    { text: "Data  ", options: { bold: true } }, { text: "CIFAR-10, 32×32 color images (45k train / 5k validation); MNIST digits as a simple-data check", options: { breakLine: true } },
+    { text: "Model  ", options: { bold: true } }, { text: "convolutional autoencoder (Ghosh et al., 2020); latent size d = 64 and 128 (MNIST: 16); 100 epochs, batch 256", options: { breakLine: true } },
     { text: "Prior losses  ", options: { bold: true } },
     { text: "VAE (KL)", options: { bold: true, color: C.accent4 } }, { text: " · ", options: {} },
     { text: "InfoVAE (MMD)", options: { bold: true, color: C.accent3 } }, { text: " · sketched ", options: {} },
@@ -361,13 +361,13 @@ Result two: here the models reconstruct equally well and match the prior equally
 // ================================================================ 11. result 3: reconstruction vs generation
 {
   const s = content("Experiments", "Result 3", "Same reconstruction, better generation");
-  text(s, "Each line is one method swept over its prior weight. Lower right is better.",
+  text(s, "Each line sweeps one method's prior weight; lower right is better. The KL is fine on digits, not on CIFAR-10.",
     { x: L, y: 1.5, w: R - L, h: 0.35, fontSize: 16, color: C.accent5 });
   img(s, "frontier_talk.png", { x: L, y: 1.95, w: R - L, h: 4.6 },
     "Reconstruction PSNR vs prior-sample FID: as the VAE raises its KL weight its FID climbs fast; the sketched losses stay low. Same PSNR: FID 122 to 86 at d = 64, 102 to 93 at d = 128.");
-  cite(s, "CIFAR-10, mean of 3 seeds (hollow = 1 seed). SIGReg slices: 256 at d = 64, 4,096 at d = 128. InfoVAE (MMD) lands on the sketched curves (d = 64: FID 86.4); cost is compared in Result 5.", 6.6);
-  s.addNotes(`[3:32-3:52 | 20 s]
-Here is the whole trade-off: right is better reconstruction, down is better samples. To match the prior, the VAE must raise its KL weight, and its FID climbs fast. At the same reconstruction, the sketched losses cut FID from 122 to 86 with 64-dimensional latents, and from 102 to 93 with 128. InfoVAE's MMD lands on the same curves.`);
+  cite(s, "Mean of 3 seeds (hollow = 1 seed). MNIST FID uses an MNIST classifier, CIFAR-10 FID uses Inception: compare within a panel. SIGReg slices: 4,096 at CIFAR d = 128, else 256. InfoVAE (MMD) lands on the sketched curves; cost in Result 5.", 6.6);
+  s.addNotes(`[3:32-3:55 | 23 s]
+Here is the whole trade-off: right is better reconstruction, down is better samples. On simple MNIST digits the KL is fine, and the VAE even wins. On CIFAR, raising the KL weight makes its FID climb fast: at the same reconstruction, the sketched losses cut FID from 122 to 86 with 64-dimensional latents, and from 102 to 93 with 128.`);
 }
 
 // ================================================================ 11b. result 4: linear probe
@@ -398,9 +398,9 @@ Here is the whole trade-off: right is better reconstruction, down is better samp
       { text: `  ${sub}`, options: { fontSize: 14 } }],
     { x, y: 5.85, w: pw, h: 0.55, align: "center", valign: "middle" });
   });
-  text(s, "Mean of 3 seeds. Same PSNR: 20.8–20.9 dB (d = 64); 22.9–23.0 dB (d = 128; SIGReg with 4,096 slices interpolated). Default VAE: 21.4 / 23.7 dB. Plain AE: 41.6 / 41.4. InfoVAE (MMD): 43.9 / 45.0. On MNIST (d = 16) the VAE is ahead: see Limitations.",
+  text(s, "Mean of 3 seeds. Same PSNR: 20.8–20.9 dB (d = 64); 22.9–23.0 dB (d = 128; SIGReg with 4,096 slices interpolated). Default VAE: 21.4 / 23.7 dB. Plain AE: 41.6 / 41.4. InfoVAE (MMD): 43.9 / 45.0. On MNIST (d = 16) the VAE is ahead here too (88.6 vs 86.6), as in Result 3.",
     { x: L, y: 6.5, w: R - L, h: 0.45, fontSize: 11, color: C.accent5, italic: true });
-  s.addNotes(`[3:52-4:06 | 14 s]
+  s.addNotes(`[3:55-4:09 | 14 s]
 Do the latents also keep more meaning? We train a linear classifier on the frozen latents. At the same reconstruction, the sketched latents are about five points more accurate than the VAE's, and they even beat the default VAE, which reconstructs better.`);
 }
 
@@ -435,7 +435,7 @@ Do the latents also keep more meaning? We train a linear classifier on the froze
     { text: "With 4,096 slices (Result 3, d = 128) SIGReg takes ~500 ms at batch 4,096, more than MMD (~360 ms); it wins only past batch ≈ 32·d. In our training (batch 256, RTX 3090) every loss is small next to the network: 46 vs 45 ms per step.", options: {} }],
     { x: 8.75, y: 5.1, w: 3.98, h: 1.45, fontSize: 12, color: C.accent5 });
   cite(s, "Measured on a laptop GPU (Apple MPS); MMD with the IMQ kernel as in WAE. Mean of 5 repeats. At batch 8,192: SIGReg (256) 44 ms, VISReg 18 ms; MMD ran out of memory.");
-  s.addNotes(`[4:06-4:20 | 14 s]
+  s.addNotes(`[4:09-4:23 | 14 s]
 On cost: MMD grows with the batch squared, sketched losses grow linearly, and at batch 4096 they are thirteen to thirty-three times cheaper. With 4096 slices SIGReg is not, but in our training every loss is small next to the network.`);
 }
 
@@ -451,13 +451,12 @@ pres.addSection({ title: "Wrap-up" });
     { text: "Small latents (d = 64): ", options: { bold: true, bullet: true } },
     { text: "a default VAE already reaches the same FID (85), even though its latents don't follow N(0, I).", options: { breakLine: true } },
     { text: "KL + sketched together: ", options: { bold: true, bullet: true } },
-    { text: "no gain so far.", options: { breakLine: true } },
-    { text: "MNIST, 16-d latents: ", options: { bold: true, bullet: true } },
-    { text: "the VAE wins at similar reconstruction (21.8 vs 22.0 dB): FID 124 vs 216 (SIGReg), linear probe 88.6% vs 86.6%.", options: {} },
+    { text: "no gain so far.", options: {} },
+    
   ], { x: 7.1, y: 1.6, w: 5.63, h: 4.6, fontSize: 16, paraSpaceAfter: 12, isTextBox: true, margin: 0, valign: "top",
     color: C.text1 });
-  s.addNotes(`[4:20-4:38 | 18 s]
-What didn't work: with 256-dimensional latents, random shadows miss a few flat directions, and FID falls behind the VAE. At 64 dimensions a default VAE reaches the same FID. On MNIST with 16-dimensional latents, the VAE does better. And KL plus a sketched loss did not help so far.`);
+  s.addNotes(`[4:23-4:38 | 15 s]
+What didn't work: with 256-dimensional latents, random shadows miss a few flat directions, and FID falls behind the VAE. At 64 dimensions a default VAE reaches the same FID. And KL plus a sketched loss did not help so far.`);
 }
 
 // ================================================================ 14. takeaways
@@ -466,7 +465,7 @@ What didn't work: with 256-dimensional latents, random shadows miss a few flat d
   s.addText("Takeaways", { placeholder: "title" });
   const items = [
     ["The VAE's KL is a per-image loss", "it penalizes information, not just the mismatch between the latent cloud and N(0, I)."],
-    ["Sketched losses match the whole cloud", "via random 1-D shadows: latents follow N(0, I); at equal reconstruction, sharper samples and more linearly decodable latents; cost linear in batch."],
+    ["Sketched losses match the whole cloud", "via random 1-D shadows: latents follow N(0, I); on CIFAR-10, at equal reconstruction, sharper samples and more linearly decodable latents, at a cost linear in batch. On simple MNIST the KL is enough."],
     ["Next", "keep high-dimensional latents from collapsing (variance-aware sketches, more directions), more seeds, larger images."],
   ];
   items.forEach(([a, b], i) => {
