@@ -18,7 +18,7 @@ Latent flow and GMM samplers are **left out on purpose**. The talk only covers t
 
 Wording: the slides say **latent** (not "code") for z.
 
-## 2. Slides (16 slides, about 4:57, limit 5:00)
+## 2. Slides (16 slides, about 4:54, limit 5:00)
 
 The narration script and timing for each slide are in the **speaker notes** (English).
 
@@ -34,12 +34,12 @@ The narration script and timing for each slide are in the **speaker notes** (Eng
 | 8 | Setup: CIFAR-10, conv AE, d=64/128, matched-reconstruction protocol | 2:42–3:02 |
 | 9 | Result 1: prior mismatch (Gaussian-fit KL) 10× smaller | 3:02–3:16 |
 | 10 | Result 2: samples at equal reconstruction, VAE vs sketched only (VAE β=17 blurry, FID 122 vs ~86) | 3:16–3:32 |
-| 11 | Result 3 "Same reconstruction, better generation": reconstruction PSNR (x) vs prior-sample FID (y), lower-right = better; three panels: MNIST d=16 (the KL is fine there, VAE 124 vs 219 at the same PSNR), CIFAR-10 d=64 (FID 122 → 86) and d=128 (102 → 93); VAE vs sketched only (InfoVAE in the caption); SIGReg = 4096 slices at CIFAR d=128 | 3:32–3:55 |
-| 12 | Result 4: linear probe on frozen latents, +5 points vs the VAE at the same PSNR (d=64: 43.4 vs 38.2; d=128: 46.2 vs 40.8); sketched also beat the default VAE | 3:55–4:09 |
-| 13 | Result 5: cost (at batch 4096, MMD 283 ms vs SIGReg (256 slices) 22 / VISReg (512) 8.6 ms); SIGReg with 4096 slices costs ~500 ms, but every loss is small next to the network in training (46 vs 45 ms/step) | 4:09–4:23 |
-| 14 | Limitations: d=256 collapse, tie at d=64, hybrid gave no gain | 4:23–4:38 |
-| 15 | Takeaways | 4:38–4:54 |
-| 16 | References | 4:54–4:57 |
+| 11 | Result 3 "Same reconstruction, better generation": reconstruction PSNR (x) vs prior-sample FID (y), one panel per latent size (CIFAR-10 only), lower-right = better; same-PSNR arrows FID 122 → 86 (d=64) and 102 → 93 (d=128); VAE vs sketched only (InfoVAE in the caption); SIGReg = 4096 slices at d=128 | 3:32–3:52 |
+| 12 | Result 4: linear probe on frozen latents, +5 points vs the VAE at the same PSNR (d=64: 43.4 vs 38.2; d=128: 46.2 vs 40.8); sketched also beat the default VAE | 3:52–4:06 |
+| 13 | Result 5: cost (at batch 4096, MMD 283 ms vs SIGReg (256 slices) 22 / VISReg (512) 8.6 ms); SIGReg with 4096 slices costs ~500 ms, but every loss is small next to the network in training (46 vs 45 ms/step) | 4:06–4:20 |
+| 14 | Limitations: d=256 collapse, tie at d=64, hybrid gave no gain | 4:20–4:35 |
+| 15 | Takeaways | 4:35–4:51 |
+| 16 | References | 4:51–4:54 |
 
 > The video must start with the title slide (project title, team name, members). It is rejected if longer than 5:10.
 
@@ -89,7 +89,7 @@ in the deck.
 At similar PSNR the VAE is better: VAE β=25 21.79 dB, FID 124, probe 88.6% vs SIGReg λ=300 22.00 dB, FID 216, probe 86.6%
 and VISReg λ=300 21.74 dB, FID 219, probe 84.4% (interpolated at AE − 0.5 = 21.93 dB: VAE ≈160 vs SIGReg ≈217 FID).
 Sketched samples are sharp but have broken strokes. In PCA the VAE (β=1) and AE latents show digit clusters, the sketched ones less.
-The deck shows this as the first panel of slide 11 (Result 3): on simple low-dimensional digits the KL is fine, on CIFAR-10 it costs generation. No MNIST qual slide. All groups: `presentation/data/frontier_points_mnist.csv`.
+MNIST is not in the deck (every slide is CIFAR-10). All groups: `presentation/data/frontier_points_mnist.csv`.
 
 **Honesty notes**
 - At d=64, the default VAE (β=1) has better PSNR and the same FID. The sketched advantage there is the *prior match* (10×), not FID.
@@ -112,7 +112,7 @@ presentation/
   src/build_deck.js           script that generated the deck (pptxgenjs)
   src/make_figs.py            slide figures (reads data/*.npz)
   src/make_anim.py            sketch_anim.gif (projection → match to Gaussian animation)
-  src/make_frontier.py        frontier_talk.png (slide 11, reads data/frontier_points.csv + frontier_points_mnist.csv)
+  src/make_frontier.py        frontier_talk.png (slide 11, reads data/frontier_points.csv)
   src/viz_export.py           exports npz from trained checkpoints on the cluster node
   src/probe.py, run_probe.sh  linear probe + kNN + PCA of latents, run on a cluster node under vnice
   data/                       prior samples, reconstructions, latent covariance spectra/projections (npz);
