@@ -18,7 +18,7 @@ Latent flow and GMM samplers are **left out on purpose**. The talk only covers t
 
 Wording: the slides say **latent** (not "code") for z.
 
-## 2. Slides (16 slides, about 4:54, limit 5:00)
+## 2. Slides (16 slides, about 4:57, limit 5:00)
 
 The narration script and timing for each slide are in the **speaker notes** (English).
 
@@ -37,9 +37,9 @@ The narration script and timing for each slide are in the **speaker notes** (Eng
 | 11 | Result 3 "Same reconstruction, better generation": reconstruction PSNR (x) vs prior-sample FID (y), one panel per latent size, lower-right = better; same-PSNR arrows FID 122 → 86 (d=64) and 102 → 93 (d=128); VAE vs sketched only (InfoVAE in the caption); SIGReg = 4096 slices at d=128 | 3:32–3:52 |
 | 12 | Result 4: linear probe on frozen latents, +5 points vs the VAE at the same PSNR (d=64: 43.4 vs 38.2; d=128: 46.2 vs 40.8); sketched also beat the default VAE | 3:52–4:06 |
 | 13 | Result 5: cost (at batch 4096, MMD 283 ms vs SIGReg (256 slices) 22 / VISReg (512) 8.6 ms); SIGReg with 4096 slices costs ~500 ms, but every loss is small next to the network in training (46 vs 45 ms/step) | 4:06–4:20 |
-| 14 | Limitations: d=256 collapse, tie at d=64, hybrid gave no gain | 4:20–4:35 |
-| 15 | Takeaways | 4:35–4:51 |
-| 16 | References | 4:51–4:54 |
+| 14 | Limitations: d=256 collapse, tie at d=64, hybrid gave no gain, MNIST d=16 the VAE wins | 4:20–4:38 |
+| 15 | Takeaways | 4:38–4:54 |
+| 16 | References | 4:54–4:57 |
 
 > The video must start with the title slide (project title, team name, members). It is rejected if longer than 5:10.
 
@@ -83,7 +83,13 @@ kNN (k=20) shows the same order at d=64 (VAE 33.2, SIGReg 47.1, VISReg 51.4) and
 SIGReg at d=128 is weaker on kNN (37.1 interpolated). Within each family, stronger prior weight raises probe accuracy for
 the sketched losses and MMD but lowers it for the VAE. All groups: `presentation/data/probe_cifar.csv`.
 2-D PCA of CIFAR latents shows no class structure for any method (top-2 PCs hold 4–10% of the variance), so it is not
-in the deck. MNIST (d=16) PCA and probe follow after the M16 round.
+in the deck.
+
+**MNIST, d = 16 (M16 round, conv AE, 100 epochs, 3 seeds; classifier FID)**: the result goes the other way.
+At similar PSNR the VAE is better: VAE β=25 21.79 dB, FID 124, probe 88.6% vs SIGReg λ=300 22.00 dB, FID 216, probe 86.6%
+and VISReg λ=300 21.74 dB, FID 219, probe 84.4% (interpolated at AE − 0.5 = 21.93 dB: VAE ≈160 vs SIGReg ≈217 FID).
+Sketched samples are sharp but have broken strokes. In PCA the VAE (β=1) and AE latents show digit clusters, the sketched ones less.
+So there is no MNIST qual slide; slide 14 (Limitations) states this. All groups: `presentation/data/frontier_points_mnist.csv`.
 
 **Honesty notes**
 - At d=64, the default VAE (β=1) has better PSNR and the same FID. The sketched advantage there is the *prior match* (10×), not FID.

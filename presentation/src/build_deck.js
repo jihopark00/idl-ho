@@ -398,7 +398,7 @@ Here is the whole trade-off: right is better reconstruction, down is better samp
       { text: `  ${sub}`, options: { fontSize: 14 } }],
     { x, y: 5.85, w: pw, h: 0.55, align: "center", valign: "middle" });
   });
-  text(s, "Mean of 3 seeds. Same PSNR: 20.8–20.9 dB (d = 64); 22.9–23.0 dB (d = 128; SIGReg with 4,096 slices interpolated). The default VAE reconstructs better (21.4 / 23.7 dB). Plain AE: 41.6 / 41.4. InfoVAE (MMD): 43.9 / 45.0.",
+  text(s, "Mean of 3 seeds. Same PSNR: 20.8–20.9 dB (d = 64); 22.9–23.0 dB (d = 128; SIGReg with 4,096 slices interpolated). Default VAE: 21.4 / 23.7 dB. Plain AE: 41.6 / 41.4. InfoVAE (MMD): 43.9 / 45.0. On MNIST (d = 16) the VAE is ahead: see Limitations.",
     { x: L, y: 6.5, w: R - L, h: 0.45, fontSize: 11, color: C.accent5, italic: true });
   s.addNotes(`[3:52-4:06 | 14 s]
 Do the latents also keep more meaning? We train a linear classifier on the frozen latents. At the same reconstruction, the sketched latents are about five points more accurate than the VAE's, and they even beat the default VAE, which reconstructs better.`);
@@ -452,12 +452,12 @@ pres.addSection({ title: "Wrap-up" });
     { text: "a default VAE already reaches the same FID (85), even though its latents don't follow N(0, I).", options: { breakLine: true } },
     { text: "KL + sketched together: ", options: { bold: true, bullet: true } },
     { text: "no gain so far.", options: { breakLine: true } },
-    { text: "Seeds: ", options: { bold: true, bullet: true } },
-    { text: "some d = 128 settings still have 1 seed; more runs are in progress.", options: {} },
+    { text: "MNIST, 16-d latents: ", options: { bold: true, bullet: true } },
+    { text: "the VAE wins at similar reconstruction (21.8 vs 22.0 dB): FID 124 vs 216 (SIGReg), linear probe 88.6% vs 86.6%.", options: {} },
   ], { x: 7.1, y: 1.6, w: 5.63, h: 4.6, fontSize: 16, paraSpaceAfter: 12, isTextBox: true, margin: 0, valign: "top",
     color: C.text1 });
-  s.addNotes(`[4:20-4:35 | 15 s]
-What didn't work: with 256-dimensional latents, random shadows miss a few flat directions, and FID falls behind the VAE. At 64 dimensions a default VAE reaches the same FID. And KL plus a sketched loss did not help so far.`);
+  s.addNotes(`[4:20-4:38 | 18 s]
+What didn't work: with 256-dimensional latents, random shadows miss a few flat directions, and FID falls behind the VAE. At 64 dimensions a default VAE reaches the same FID. On MNIST with 16-dimensional latents, the VAE does better. And KL plus a sketched loss did not help so far.`);
 }
 
 // ================================================================ 14. takeaways
@@ -478,7 +478,7 @@ What didn't work: with 256-dimensional latents, random shadows miss a few flat d
       { x: L + 1.0, y: y - 0.05, w: 11.1, h: 1.2, fontSize: 18, color: C.background1 });
   });
   text(s, "Thank you!", { x: L, y: 6.3, w: R - L, h: 0.5, fontSize: 22, bold: true, color: C.background1, align: "right" });
-  s.addNotes(`[4:35-4:51 | 16 s]
+  s.addNotes(`[4:38-4:54 | 16 s]
 To sum up: the VAE's KL works per image and erases information. Sketched losses match the whole cloud to the prior through random shadows, with sharper samples and more meaningful latents at equal reconstruction. Next, we will fix the high-dimensional case. Thank you!`);
 }
 
@@ -502,8 +502,8 @@ To sum up: the VAE's KL works per image and erases information. Sketched losses 
   s.addText(refs.map((r, i) => ({ text: r, options: { breakLine: i < refs.length - 1, bullet: { type: "number" } } })),
     { x: L, y: 1.6, w: R - L, h: 5.2, fontSize: 13, paraSpaceAfter: 6, isTextBox: true, margin: 0, valign: "top",
       color: C.text1 });
-  s.addNotes(`[4:51-4:54 | 3 s]
-(No narration: show the references briefly. Total: about 4:54.)`);
+  s.addNotes(`[4:54-4:57 | 3 s]
+(No narration: show the references briefly. Total: about 4:57.)`);
 }
 
 pres.writeFile({ fileName: OUT }).then(async () => {
