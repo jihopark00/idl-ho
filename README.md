@@ -18,7 +18,7 @@ Latent flow and GMM samplers are **left out on purpose**. The talk only covers t
 
 Wording: the slides say **latent** (not "code") for z.
 
-## 2. Slides (16 slides, about 4:54, limit 5:00)
+## 2. Slides (16 slides, about 4:51, limit 5:00)
 
 The narration script and timing for each slide are in the **speaker notes** (English).
 
@@ -35,11 +35,11 @@ The narration script and timing for each slide are in the **speaker notes** (Eng
 | 9 | Result 1: prior mismatch (Gaussian-fit KL) 10× smaller | 3:02–3:16 |
 | 10 | Result 2: samples at equal reconstruction, VAE vs sketched only (VAE β=17 blurry, FID 122 vs ~86) | 3:16–3:32 |
 | 11 | Result 3 "Same reconstruction, better generation": reconstruction PSNR (x) vs prior-sample FID (y), one panel per latent size (CIFAR-10 only), lower-right = better; same-PSNR arrows FID 122 → 86 (d=64) and 102 → 93 (d=128); VAE vs sketched only (InfoVAE in the caption); SIGReg = 4096 slices at d=128 | 3:32–3:52 |
-| 12 | Result 4: linear probe on frozen latents, +5 points vs the VAE at the same PSNR (d=64: 43.4 vs 38.2; d=128: 46.2 vs 40.8); sketched also beat the default VAE | 3:52–4:06 |
+| 12 | Result 4 "The latents also keep more semantics": linear probe on frozen latents, +5 points vs the VAE at the same PSNR (d=64: 43.4 vs 38.2; d=128: 46.2 vs 40.8); sketched also beat the default VAE | 3:52–4:06 |
 | 13 | Result 5: cost (at batch 4096, MMD 283 ms vs SIGReg (256 slices) 22 / VISReg (512) 8.6 ms); SIGReg with 4096 slices costs ~500 ms, but every loss is small next to the network in training (46 vs 45 ms/step) | 4:06–4:20 |
-| 14 | Limitations: d=256 collapse, tie at d=64, hybrid gave no gain | 4:20–4:35 |
-| 15 | Takeaways | 4:35–4:51 |
-| 16 | References | 4:51–4:54 |
+| 14 | Limitations: d=256 collapse, tie at d=64 | 4:20–4:32 |
+| 15 | Takeaways | 4:32–4:48 |
+| 16 | References | 4:48–4:51 |
 
 > The video must start with the title slide (project title, team name, members). It is rejected if longer than 5:10.
 
